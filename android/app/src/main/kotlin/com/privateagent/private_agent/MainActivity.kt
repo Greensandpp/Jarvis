@@ -829,6 +829,39 @@ class MainActivity : FlutterActivity() {
                         AgentAccessibilityService.isConnected
                     )
 
+                    "openExistingJarvisTask" -> {
+                        // Explicit overlay tap only. Reuse our own task; never
+                        // launch a second activity or clear the back stack.
+                        try {
+                            val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                            val ownTask = manager.appTasks.firstOrNull {
+                                it.taskInfo.taskId == taskId
+                            }
+                            if (ownTask == null || isFinishing || isDestroyed) {
+                                result.success(false)
+                            } else {
+                                ownTask.moveToFront()
+                                val deadline = android.os.SystemClock.elapsedRealtime() + 2500L
+                                val check = object : Runnable {
+                                    override fun run() {
+                                        if (isFinishing || isDestroyed) {
+                                            result.success(false)
+                                        } else if (hasWindowFocus()) {
+                                            result.success(true)
+                                        } else if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                                            result.success(false)
+                                        } else {
+                                            mainHandler.postDelayed(this, 100L)
+                                        }
+                                    }
+                                }
+                                mainHandler.post(check)
+                            }
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+
                     "openAccessibilitySettings" -> {
                         startActivity(
                             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)

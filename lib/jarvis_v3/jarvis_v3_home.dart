@@ -46,6 +46,7 @@ class JarvisV3Bindings {
     JarvisPhase voicePhase() => live.active
         ? (live.modelSpeaking ? JarvisPhase.speaking : JarvisPhase.listening)
         : j.phase;
+    bool micTransitioning = false;
     return JarvisV3Bindings(
       source: Listenable.merge([j, v.listeningNotifier, v.isSpeaking, v.completedSpeech, e, s, live, local]),
       activitySignals: () => ActivitySignals(
@@ -65,7 +66,23 @@ class JarvisV3Bindings {
         awaitingConfirmation: j.isAwaitingProactiveConfirmation,
       ),
       soundLevel: () => live.active ? live.level : j.soundLevel.clamp(0.0, 1.0),
-      toggleMic: () async { await live.stop(); await j.toggleListening(); },
+      toggleMic: () async {
+        if (micTransitioning) return;
+        micTransitioning = true;
+        try {
+          // A tap on an active Live session stops it; it must not start a
+          // second manual recognizer as part of the same tap.
+          if (live.active) {
+            await live.stop();
+            return;
+          }
+          if (e.isChatBusy) return;
+          await live.stop();
+          await j.toggleListening();
+        } finally {
+          micTransitioning = false;
+        }
+      },
       onCommand: (text) async { await live.stop(); onCommand(text); },
       aiVerified: () => local.ready || s.aiVerified,
       localAiReady: () => local.ready,

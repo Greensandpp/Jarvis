@@ -40,6 +40,7 @@ dependencies:
 
   # APEX/MIRA visual-only WebView; native commands remain in JARVIS.
   webview_flutter: ^4.13.0
+  flutter_inappwebview: ^6.1.5
 
   # Voice
   speech_to_text: ^7.4.0
@@ -113,6 +114,8 @@ flutter:
     - assets/icon/genie_logo.png
     - assets/images/
     - assets/hologram/
+    - assets/one_web/
+    - assets/one_web/assets/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

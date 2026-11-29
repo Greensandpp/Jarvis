@@ -8,7 +8,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
   static final ChatInterfaceSettings instance = ChatInterfaceSettings._();
 
   /// Allowed auto-hide delays, in seconds.
-  static const delays = [5, 8, 15, 30];
+  static const delays = [3, 5, 8, 15, 30];
 
   static const _kAutoHide = 'v3_chat_auto_hide';
   static const _kDelay = 'v3_chat_auto_hide_delay_s';

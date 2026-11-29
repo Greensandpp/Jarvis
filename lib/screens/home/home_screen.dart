@@ -214,8 +214,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           width: 120,
           alignment: OverlayAlignment.centerRight,
           flag: OverlayFlag.defaultFlag,
-          overlayTitle: 'PrivateAgent',
-          overlayContent: 'Agent bubble active',
+          overlayTitle: 'JARVIS Arc Reactor',
+          overlayContent: 'Floating JARVIS control',
           enableDrag: true,
           positionGravity: PositionGravity.auto,
         );
@@ -430,14 +430,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.swap_horiz_rounded),
-              title: const Text('JARVIS, Chat or Agent', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () {
-                Navigator.of(context).pop();
-                _showModePicker();
-              },
-            ),
-            ListTile(
               key: const ValueKey('drawer-appearance'),
               leading: const Icon(Icons.palette_outlined),
               title: const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -447,16 +439,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const AppearanceSettingsScreen()));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.graphic_eq),
-              title: const Text('Gemini Live voice (opt-in)',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Start, stop or set up', style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                toggleGeminiLive(context, JarvisVisualModeHostState.sharedLive());
               },
             ),
             if (BuildProfile.fullControl)
@@ -510,17 +492,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               },
             ),
             const Divider(indent: 12, endIndent: 12),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-              child: Text(
-                'PRODUCTIVITY SUITE',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            ExpansionTile(
+              key: const ValueKey('drawer-optional-tools'),
+              leading: const Icon(Icons.build_outlined),
+              title: const Text('Optional tools'),
+              subtitle: const Text('Productivity and legacy modes'),
+              children: [
+            ListTile(
+              leading: const Icon(Icons.swap_horiz_rounded),
+              title: const Text('Legacy Chat / Agent modes', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.of(context).pop();
+                _showModePicker();
+              },
             ),
             ListTile(
               leading: const Icon(Icons.checklist_outlined),
@@ -573,6 +557,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   builder: (_) => const BrainDumpDialog(),
                 );
               },
+            ),
+              ],
             ),
             const Divider(indent: 12, endIndent: 12),
             Padding(

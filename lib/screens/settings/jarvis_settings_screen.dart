@@ -355,6 +355,15 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
       ('ta-IN-PallaviNeural', 'Pallavi (Tamil - Female)', 'Natural Tamil female neural voice'),
     ];
 
+    // Saved voice IDs may belong to an older catalogue. An unavailable ID
+    // must not be passed to DropdownButtonFormField or silently replaced.
+    final savedVoice = _settings.jarvisNeuralVoice;
+    final selectedVoice = neuralVoiceOptions.where((v) => v.$1 == savedVoice).length == 1
+        ? savedVoice : null;
+    final savedLocale = _settings.speechInputLocale;
+    final selectedLocale = const ['auto', 'en-IN', 'ta-IN', 'en-GB'].contains(savedLocale)
+        ? savedLocale : null;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -398,8 +407,9 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              key: ValueKey('speech-input-${_settings.speechInputLocale}'),
-              initialValue: _settings.speechInputLocale,
+              key: ValueKey('speech-input-$selectedLocale'),
+              initialValue: selectedLocale,
+              hint: const Text('Choose speech language'),
               isExpanded: true,
               items: const [
                 DropdownMenuItem(value: 'auto', child: Text('Tamil + English + Tanglish (recommended)')),
@@ -454,7 +464,9 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    initialValue: _settings.jarvisNeuralVoice,
+                    key: ValueKey('neural-voice-$selectedVoice'),
+                    initialValue: selectedVoice,
+                    hint: const Text('Saved voice unavailable — choose a voice', overflow: TextOverflow.ellipsis),
                     isExpanded: true,
                     decoration: InputDecoration(
                       contentPadding: const EdgeInsets.symmetric(
@@ -481,7 +493,7 @@ class _JarvisSettingsScreenState extends State<JarvisSettingsScreen> {
                     onChanged: (newVoice) async {
                       if (newVoice != null) {
                         await _settings.setJarvisNeuralVoice(newVoice);
-                        setState(() {});
+                        if (mounted) setState(() {});
                       }
                     },
                   ),

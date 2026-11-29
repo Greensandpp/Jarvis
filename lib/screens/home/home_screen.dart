@@ -26,6 +26,7 @@ import '../../jarvis_v3/appearance_settings.dart';
 import '../../jarvis_v3/jarvis_v3_home.dart';
 import '../sessions/session_detail_screen.dart';
 import '../settings/settings_screen.dart';
+import '../brain/one_read_only_workspace.dart';
 
 /// Main screen: live task transcript, task input with voice, overlay toggle.
 class HomeScreen extends StatefulWidget {
@@ -378,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'PrivateAgent',
+                    'GreenSoil ONE',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
@@ -386,7 +387,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Chat sessions & task history',
+                    'JARVIS · Command Center · PAPER Trading',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -395,9 +396,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
             ListTile(
+              key: const ValueKey('drawer-command-center'),
+              leading: const Icon(Icons.psychology_outlined),
+              title: const Text('Command Center'),
+              subtitle: const Text('Nine read-only agents'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const OneReadOnlyWorkspace()));
+              },
+            ),
+            ListTile(
+              key: const ValueKey('drawer-trading-dashboard'),
+              leading: const Icon(Icons.candlestick_chart),
+              title: const Text('Trading Dashboard'),
+              subtitle: const Text('Groww PAPER / PB7 · read-only'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const OneReadOnlyWorkspace(initialTrading: true)));
+              },
+            ),
+            ListTile(
               key: const ValueKey('drawer-assistant-mode'),
               leading: const Icon(Icons.blur_circular),
-              title: const Text('Assistant mode', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: const Text('Models', style: TextStyle(fontWeight: FontWeight.w600)),
               subtitle: const Text('JARVIS, AIRA, Office, APEX, MIRA, Serpent',
                   style: TextStyle(fontSize: 11)),
               onTap: () {
@@ -439,7 +462,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (BuildProfile.fullControl)
               ListTile(
                 leading: Icon(_overlayActive ? Icons.bubble_chart : Icons.bubble_chart_outlined),
-                title: Text(_overlayActive ? 'Hide floating bubble' : 'Show floating bubble',
+                title: Text(_overlayActive ? 'Disable Arc Reactor' : 'Enable Arc Reactor',
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                 onTap: () {
                   Navigator.of(context).pop();

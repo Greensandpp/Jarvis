@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../trading/paper_read_only_client.dart';
 
@@ -14,7 +15,9 @@ class OneReadOnlyWorkspace extends StatefulWidget {
 }
 
 class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
-  final _credential = TextEditingController();
+  static const _store = MethodChannel('greensoil/paper_credentials');
+  String? _pairingHash, _pairingError;
+  bool _pairingBusy = false;
   final _client = PaperReadOnlyClient();
   final _snapshots = <String, PaperSnapshot>{};
   final _errors = <String, String>{};
@@ -37,20 +40,56 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
   ];
 
   @override
-  void dispose() {
-    _credential.clear();
-    _credential.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _pair('hash');
+  }
+
+  Future<void> _pair(String action) async {
+    if (_pairingBusy || _busy) return;
+    if (action == 'forget') {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Forget local pairing?'),
+          content: const Text('Server access must be revoked separately by the owner.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Forget')),
+          ],
+        ),
+      );
+      if (!mounted || yes != true || _busy || _pairingBusy) return;
+    }
+    setState(() {
+      _pairingBusy = true;
+      _pairingError = null;
+      _pairingHash = null;
+      _snapshots.clear();
+      _errors.clear();
+      _sourceChanged = false;
+    });
+    try {
+      if (action == 'forget') {
+        if (await _store.invokeMethod<bool>('forget') != true) {
+          throw const FormatException('FORGET_FAILED');
+        }
+      } else {
+        final hash = await _store.invokeMethod<String>(action);
+        if (hash != null && !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+          throw const FormatException('INVALID_HASH');
+        }
+        if (mounted) setState(() => _pairingHash = hash);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _pairingError = 'Secure pairing unavailable. Review or forget and pair again.');
+    } finally {
+      if (mounted) setState(() => _pairingBusy = false);
+    }
   }
 
   Future<void> _refresh() async {
-    if (_busy || (_trading && _pb7)) return;
-    final credential = _credential.text.trim();
-    if (!PaperReadOnlyClient.validCredential(credential)) {
-      setState(() => _errors['status'] = 'Existing read-only credential required.');
-      return;
-    }
-    FocusScope.of(context).unfocus();
+    if (_busy || _pairingBusy || _pairingHash == null || (_trading && _pb7)) return;
     setState(() {
       _busy = true;
       _snapshots.clear();
@@ -58,6 +97,12 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
       _sourceChanged = false;
     });
     try {
+      final credential = await _store.invokeMethod<String>('read');
+      if (!mounted) return;
+      if (credential == null || !PaperReadOnlyClient.validCredential(credential)) {
+        setState(() => _errors['status'] = 'Secure read-only pairing unavailable.');
+        return;
+      }
       // Status must attest read-only mode before any other endpoint is fetched.
       for (final endpoint in PaperReadOnlyClient.endpoints) {
         if (!mounted) return;
@@ -85,6 +130,8 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
           if (endpoint == 'status') break;
         }
       }
+    } catch (_) {
+      if (mounted) setState(() => _errors['status'] = 'Secure credential could not be read.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -313,26 +360,38 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
         onSelectionChanged: _busy ? null : (s) => setState(() => _trading = s.first),
       ),
       const SizedBox(height: 12),
-      TextField(
-        key: const ValueKey('one-paper-credential'),
-        controller: _credential,
-        enabled: !_busy,
-        obscureText: true,
-        enableSuggestions: false,
-        autocorrect: false,
-        onChanged: (_) => setState(() {
-          _snapshots.clear();
-          _errors.clear();
-        }),
-        decoration: const InputDecoration(
-          labelText: 'Existing app API read-only credential',
-          helperText: 'Session only. Never enter broker keys or passwords.',
-        ),
+      ExpansionTile(
+        title: Text(_pairingHash == null ? 'Pair this phone' : 'Phone pairing created · server acceptance unverified'),
+        subtitle: const Text('Groww PAPER read-only app API'),
+        children: [
+          if (_pairingError != null) Text(_pairingError!),
+          if (_pairingHash != null) ...[
+            SelectableText(_pairingHash!),
+            const Text('Owner: register only this SHA-256 as GS_APP_READONLY_TOKEN_SHA256. Do not replace another active credential without approval.'),
+            TextButton.icon(
+              onPressed: _busy || _pairingBusy ? null : () async {
+                final hash = _pairingHash;
+                if (hash != null) await Clipboard.setData(ClipboardData(text: hash));
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy pairing hash'),
+            ),
+          ] else
+            TextButton(
+              onPressed: _busy || _pairingBusy ? null : () => _pair('create'),
+              child: const Text('Create secure phone pairing'),
+            ),
+          TextButton(
+            onPressed: _busy || _pairingBusy ? null : () => _pair('forget'),
+            child: const Text('Forget local pairing'),
+          ),
+          const Text('Encrypted with Android Keystore. No broker keys or passwords.'),
+        ],
       ),
       const SizedBox(height: 8),
       FilledButton.icon(
         key: const ValueKey('one-paper-refresh'),
-        onPressed: _busy || (_trading && _pb7) ? null : _refresh,
+        onPressed: _busy || _pairingBusy || _pairingHash == null || (_trading && _pb7) ? null : _refresh,
         icon: const Icon(Icons.refresh),
         label: Text(_busy ? 'Reading recorded snapshots…' : 'Refresh Groww PAPER'),
       ),

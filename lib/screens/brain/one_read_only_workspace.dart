@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../trading/paper_read_only_client.dart';
+import '../../jarvis_v3/one_neo_renderer.dart';
 
 /// First native workspace integration. Both tabs share a single read-only
 /// request session. Original animated Command Center renderer is a separate
@@ -145,8 +146,19 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
   List<Widget> _commandCenter() {
     final agents = _data('agents');
     return [
+      OutlinedButton.icon(
+        key: const ValueKey('one-command-animated'),
+        icon: const Icon(Icons.psychology_outlined),
+        label: const Text('Open original animated Command Center'),
+        onPressed: _busy ? null : () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Command Center · Visual workspace')),
+            body: const OneNeoRenderer(command: true),
+          )),
+        ),
+      ),
       const Text('Nine original read-only agent identities. '
-          'Animated intelligence-core renderer integration pending.'),
+          'Verified records stay in this native dashboard.'),
       _section('Command Center · agent evidence', 'agents', [
         for (final agent in _agents)
           Builder(builder: (context) {

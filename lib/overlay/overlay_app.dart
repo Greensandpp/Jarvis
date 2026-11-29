@@ -37,6 +37,9 @@ class _OverlayAppState extends State<OverlayApp>
   late final AnimationController _reactorController;
 
   bool _expanded = false;
+  String? _openRequestId;
+  String? _openError;
+  Timer? _openTimer;
   bool _editingShortcuts = false;
   List<String> _shortcuts = [
     'open_tradingview', 'toggle_torch', 'payment_safety', 'summarize_screen',
@@ -85,6 +88,7 @@ class _OverlayAppState extends State<OverlayApp>
 
   @override
   void dispose() {
+    _openTimer?.cancel();
     _subscription?.cancel();
     _reactorController.dispose();
     super.dispose();
@@ -97,7 +101,17 @@ class _OverlayAppState extends State<OverlayApp>
       if (decoded is! Map) return;
 
       final type = decoded['type'];
-      if (type == 'shortcuts_state') {
+      if (type == 'open_jarvis_result') {
+        final id = decoded['request_id'];
+        if (_openRequestId != null && id == _openRequestId) {
+          _openTimer?.cancel();
+          if (decoded['focused'] == true) {
+            unawaited(_collapse());
+          } else {
+            unawaited(_openFailed(id as String));
+          }
+        }
+      } else if (type == 'shortcuts_state') {
         final raw = decoded['items'];
         if (raw is List) {
           setState(() => _shortcuts = raw.whereType<String>().toList());
@@ -126,15 +140,52 @@ class _OverlayAppState extends State<OverlayApp>
     }));
   }
 
+  Future<void> _openFailed(String id) async {
+    if (!mounted || _openRequestId != id) return;
+    _openTimer?.cancel();
+    setState(() {
+      _openRequestId = null;
+      _openError = 'Could not foreground JARVIS. Tap the app icon to return.';
+    });
+    if (_expanded) {
+      try { await FlutterOverlayWindow.updateFlag(OverlayFlag.focusPointer); }
+      catch (_) {}
+    }
+  }
+
+  Future<void> _openJarvis() async {
+    if (!mounted || !_expanded || _openRequestId != null) return;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    setState(() { _openRequestId = id; _openError = null; });
+    _openTimer = Timer(const Duration(seconds: 6), () {
+      unawaited(_openFailed(id));
+    });
+    try {
+      // Give the activity a chance to receive focus before requesting it.
+      await FlutterOverlayWindow.updateFlag(OverlayFlag.defaultFlag);
+      if (!mounted || _openRequestId != id) return;
+      _sendCommand({'command': 'open_jarvis_task', 'request_id': id});
+    } catch (_) {
+      await _openFailed(id);
+    }
+  }
+
   Future<void> _expand() async {
-    setState(() => _expanded = true);
+    if (!mounted) return;
+    setState(() { _expanded = true; _openError = null; });
     await FlutterOverlayWindow.resizeOverlay(
         _panelWidth, _panelHeight, false);
     await FlutterOverlayWindow.updateFlag(OverlayFlag.focusPointer);
   }
 
   Future<void> _collapse() async {
-    setState(() => _expanded = false);
+    if (!mounted) return;
+    _openTimer?.cancel();
+    setState(() {
+      _expanded = false;
+      _openRequestId = null;
+      _openError = null;
+    });
     await FlutterOverlayWindow.updateFlag(OverlayFlag.defaultFlag);
     await FlutterOverlayWindow.resizeOverlay(_bubbleSize, _bubbleSize, true);
   }
@@ -252,6 +303,14 @@ class _OverlayAppState extends State<OverlayApp>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _panelHeader(),
+                TextButton.icon(
+                  key: const ValueKey('arc-open-jarvis'),
+                  onPressed: _openRequestId == null ? _openJarvis : null,
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: Text(_openRequestId == null ? 'Open JARVIS' : 'Opening…'),
+                ),
+                if (_openError != null)
+                  Text(_openError!, style: const TextStyle(fontSize: 10)),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(

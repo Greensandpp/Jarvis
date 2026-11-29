@@ -8,6 +8,11 @@ import '../services/task_executor.dart';
 import '../services/voice_service.dart';
 import '../services/local_brain/local_brain_service.dart';
 import '../widgets/jarvis_visual_mode_host.dart';
+import '../widgets/aira/aira_view.dart';
+import '../widgets/jarvis_local_visuals.dart';
+import '../widgets/agent_office_view.dart';
+import '../services/agent_office/agent_office.dart';
+import '../avatar/serpent_guardian_view.dart';
 import 'assistant_activity.dart';
 import 'chat_auto_hide.dart';
 import 'chat_interface_settings.dart';
@@ -245,9 +250,15 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     showWhileSpeaking: _settings.showWhileSpeaking,
   );
 
-  void _onFocus() => _focus.hasFocus
-      ? autoHide.hold(ChatHold.inputFocus)
-      : autoHide.release(ChatHold.inputFocus);
+  bool _keyboardWasOpen = false;
+
+  void _onFocus() {
+    if (_focus.hasFocus) {
+      autoHide.hold(ChatHold.inputFocus);
+    } else {
+      autoHide.release(ChatHold.inputFocus);
+    }
+  }
 
   @override
   void didChangeMetrics() {
@@ -255,15 +266,20 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     final views = WidgetsBinding.instance.platformDispatcher.views;
     if (views.isEmpty) return;
     final open = views.first.viewInsets.bottom > 0;
-    open
-        ? autoHide.hold(ChatHold.keyboard)
-        : autoHide.release(ChatHold.keyboard);
+    if (open) {
+      autoHide.hold(ChatHold.keyboard);
+    } else {
+      autoHide.release(ChatHold.keyboard);
+      if (_keyboardWasOpen && _focus.hasFocus) _focus.unfocus();
+    }
+    _keyboardWasOpen = open;
   }
 
   void _send() {
     final text = _input.text.trim();
     if (text.isEmpty) return;
     _input.clear();
+    _focus.unfocus();
     autoHide.reveal();
     widget.bindings.onCommand(text);
   }
@@ -314,7 +330,27 @@ class JarvisV3HomeState extends State<JarvisV3Home>
       _settings.reduceMotion ||
       (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
-  Widget _visual(JarvisVisualMode mode) => ValueListenableBuilder<String>(
+  // Mount only the selected original visual, never a second input dock.
+  Widget _visual(JarvisVisualMode mode) => switch (mode) {
+    JarvisVisualMode.core => _holographicVisual(),
+    JarvisVisualMode.aira => AiraModeView(
+      liveState: _aira, soundLevel: widget.bindings.soundLevel),
+    JarvisVisualMode.office => AgentOfficeView(
+      controller: AgentOfficeController.instance,
+      localTask: () {
+        final e = TaskExecutor.instance;
+        return (goal: e.currentGoal ?? '', state: e.state.name, step: e.step);
+      },
+      localTaskListenable: TaskExecutor.instance),
+    JarvisVisualMode.apex => const JarvisLocalVisual(apex: true),
+    JarvisVisualMode.mira => const JarvisLocalVisual(apex: false),
+    JarvisVisualMode.serpent => SerpentGuardianView(
+      phaseSource: widget.bindings.source,
+      phaseReader: () => widget.bindings.activitySignals().phase,
+      soundReader: widget.bindings.soundLevel),
+  };
+
+  Widget _holographicVisual() => ValueListenableBuilder<String>(
     valueListenable: HologramThemeStore.instance,
     builder: (context, theme, _) => HolographicStage(
       key: _stageKey,
@@ -348,14 +384,9 @@ class JarvisV3HomeState extends State<JarvisV3Home>
           children: [
             // Centre: the selected assistant model, fullscreen.
             Positioned.fill(
-              child: AnimatedSwitcher(
-                duration: _reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 450),
-                child: KeyedSubtree(
-                  key: const ValueKey('v3-real-3d'),
-                  child: _visual(mode),
-                ),
+              child: KeyedSubtree(
+                key: ValueKey(mode),
+                child: _visual(mode),
               ),
             ),
             // Soft vignette so the header and dock read cleanly over the scene.

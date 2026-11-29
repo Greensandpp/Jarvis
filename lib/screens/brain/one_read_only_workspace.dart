@@ -94,7 +94,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
       Expanded(child: Text(value, textAlign: TextAlign.end)),
     ]),
   );
-  Widget _section(String title, String endpoint, List<Widget> children) {
+  Widget _section(String title, String endpoint, List<Widget> children, {bool showWhenUnavailable = false}) {
     final snapshot = _snapshots[endpoint];
     return Card(
       child: Padding(
@@ -115,6 +115,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
               Text('Unavailable: ${_value(_object(missing)['field'])} — ${_value(_object(missing)['reason'])}',
                   style: const TextStyle(fontSize: 11)),
           ],
+          if (snapshot == null && showWhenUnavailable) ...children,
         ]),
       ),
     );
@@ -148,7 +149,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
               ],
             );
           }),
-      ]),
+      ], showWhenUnavailable: true),
     ];
   }
 

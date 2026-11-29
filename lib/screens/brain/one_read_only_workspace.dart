@@ -62,6 +62,13 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
         try {
           final snapshot = await _client.get(endpoint, credential);
           if (!mounted) return;
+          final status = _snapshots['status'];
+          if (endpoint != 'status' &&
+              (status == null || !snapshot.matchesStatus(status))) {
+            setState(() => _errors[endpoint] =
+                'SOURCE / SESSION CHANGED — refresh again. Mixed data blocked.');
+            continue;
+          }
           setState(() => _snapshots[endpoint] = snapshot);
         } catch (_) {
           if (!mounted) return;
@@ -84,6 +91,16 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
     if (value is bool) return value ? 'Yes' : 'No';
     return '—';
   }
+  String _ist(DateTime at) {
+    final t = at.toUtc().add(const Duration(hours: 5, minutes: 30));
+    return t.toIso8601String().replaceFirst('T', ' ').split('.').first;
+  }
+  String _snapshotAge(DateTime at) {
+    final seconds = DateTime.now().difference(at).inSeconds;
+    if (seconds < 0) return 'Clock discrepancy — timestamp in future';
+    if (seconds > 75) return 'STALE snapshot · $seconds s at display time';
+    return 'Snapshot age at display time: $seconds s · not a live quote';
+  }
   String _money(dynamic value) =>
       value is num && value.isFinite ? '₹${value.toStringAsFixed(2)}' : '—';
   Widget _row(String label, String value) => Padding(
@@ -105,7 +122,9 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
           if (snapshot == null)
             Text(_errors[endpoint] ?? 'NOT CONNECTED — no verified response.')
           else ...[
-            Text('Recorded snapshot · ${snapshot.generatedAt.toUtc().toIso8601String()}',
+            Text('Recorded snapshot · ${_ist(snapshot.generatedAt)} IST',
+                style: const TextStyle(fontSize: 11)),
+            Text(_snapshotAge(snapshot.generatedAt),
                 style: const TextStyle(fontSize: 11)),
             Text('Source: ${_value(snapshot.source['ledger'])} · ${_value(snapshot.source['ledger_status'])}',
                 style: const TextStyle(fontSize: 11)),

@@ -10,57 +10,47 @@ import 'chat_interface_settings.dart';
 import 'neon_theme.dart';
 import 'reference_avatar_stage.dart';
 import 'hologram_theme_store.dart';
+import 'visual_mode_store.dart';
 
-/// Compact assistant-mode selector (from the menu or a long-press on the
-/// title). All six modes stay available.
-Future<void> showAssistantModeSheet(BuildContext context) {
-  final s = HologramThemeStore.instance;
+/// Model selection changes the actual renderer; themes stay in Appearance.
+Future<void> showAssistantModeSheet(BuildContext context) async {
+  final store = VisualModeStore.instance;
+  await store.ensureLoaded();
+  if (!context.mounted) return;
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF0A0703),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: ValueListenableBuilder<String>(
-        valueListenable: s,
-        builder: (ctx, current, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text(
-                'HOLOGRAM THEME',
-                style: TextStyle(
-                  color: NeonColors.gold,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(child: ValueListenableBuilder<JarvisVisualMode>(
+      valueListenable: store,
+      builder: (ctx, current, _) => ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('ASSISTANT MODEL'), subtitle: Text('Actual renderer · theme is separate')),
+          for (final mode in JarvisVisualMode.values)
+            ListTile(
+              key: ValueKey('v3-model-${mode.name}'),
+              leading: Icon(mode.icon),
+              title: Text(mode.label),
+              trailing: !store.useNeo && current == mode ? const Icon(Icons.check) : null,
+              onTap: () async {
+                await store.select(mode);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
             ),
-            for (final m in HologramThemeStore.themes)
-              ListTile(
-                key: ValueKey('v3-theme-$m'),
-                leading: Icon(
-                  Icons.auto_awesome,
-                  color: m == current ? NeonColors.amber : Colors.white60,
-                ),
-                title: Text(
-                  m.toUpperCase(),
-                  style: const TextStyle(color: Colors.white),
-                ),
-                trailing: m == current
-                    ? const Icon(Icons.check, color: NeonColors.amber)
-                    : null,
-                onTap: () {
-                  s.select(m);
-                  Navigator.pop(ctx);
-                },
-              ),
-          ],
-        ),
+          ListTile(
+            key: const ValueKey('v3-model-neo'),
+            leading: const Icon(Icons.auto_awesome),
+            title: const Text('NEO · 42 original models'),
+            subtitle: const Text('Local model studio and saved appearance'),
+            trailing: store.useNeo ? const Icon(Icons.check) : null,
+            onTap: () async {
+              await store.selectNeo();
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+          ),
+        ],
       ),
-    ),
+    )),
   );
 }
 
@@ -235,9 +225,9 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
             ListTile(
               leading: const Icon(Icons.blur_circular),
               title: const Text('Choose assistant mode'),
-              subtitle: ValueListenableBuilder<String>(
-                valueListenable: HologramThemeStore.instance,
-                builder: (c, m, _) => Text(m.toUpperCase()),
+              subtitle: ValueListenableBuilder<JarvisVisualMode>(
+                valueListenable: VisualModeStore.instance,
+                builder: (c, m, _) => Text(VisualModeStore.instance.useNeo ? 'NEO · 42 models' : m.label),
               ),
               onTap: () => showAssistantModeSheet(context),
             ),

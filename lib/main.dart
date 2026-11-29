@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 
 import 'app.dart';
@@ -154,6 +155,21 @@ void _wireOverlayCommands(TaskExecutor executor) {
             'items': SettingsService.instance.arcShortcuts,
           }));
         }
+        break;
+      case 'open_jarvis_task':
+        final id = decoded['request_id'];
+        if (id is! String || id.length > 64 || id.isEmpty) break;
+        var focused = false;
+        try {
+          focused = await const MethodChannel('com.privateagent/accessibility')
+              .invokeMethod<bool>('openExistingJarvisTask')
+              .timeout(const Duration(seconds: 4)) ?? false;
+        } catch (_) {}
+        await FlutterOverlayWindow.shareData(jsonEncode({
+          'type': 'open_jarvis_result',
+          'request_id': id,
+          'focused': focused,
+        }));
         break;
       case 'open_quick_app':
         final app = decoded['app']?.toString().trim() ?? '';

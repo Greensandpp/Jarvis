@@ -23,6 +23,7 @@ import 'neon_theme.dart';
 import 'visual_mode_store.dart';
 import 'holographic_stage.dart';
 import 'hologram_theme_store.dart';
+import 'one_neo_renderer.dart';
 
 /// Everything the main screen reads from, or sends to, the real services.
 /// Tests pass doubles; production uses [JarvisV3Bindings.live].
@@ -223,12 +224,22 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     JarvisV3Home._introPlayedThisLaunch = true;
     if (!_settings.loaded) _settings.load();
     conversation.load();
+    _modes.addListener(_onModelChanged);
     _modes.ensureLoaded();
+    if (_modes.useNeo || _modes.value != JarvisVisualMode.core) _introRunning = false;
     autoHide.setActivity(activity.value);
     autoHide.reveal();
   }
 
   void _onActivity() => autoHide.setActivity(activity.value);
+
+  void _onModelChanged() {
+    if (_introRunning && (_modes.useNeo || _modes.value != JarvisVisualMode.core)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _introRunning) skipIntro();
+      });
+    }
+  }
 
   int _seen = 0;
   void _onConversation() {
@@ -310,6 +321,7 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     activity.removeListener(_onActivity);
     conversation.removeListener(_onConversation);
     _settings.removeListener(_onSettings);
+    _modes.removeListener(_onModelChanged);
     _focus.removeListener(_onFocus);
     activity.dispose();
     conversation.dispose();
@@ -384,9 +396,11 @@ class JarvisV3HomeState extends State<JarvisV3Home>
           children: [
             // Centre: the selected assistant model, fullscreen.
             Positioned.fill(
+              top: _modes.useNeo ? MediaQuery.paddingOf(context).top + 56 : 0,
+              bottom: _modes.useNeo ? MediaQuery.paddingOf(context).bottom + 62 : 0,
               child: KeyedSubtree(
-                key: ValueKey(mode),
-                child: _visual(mode),
+                key: ValueKey(_modes.useNeo ? 'neo' : mode.name),
+                child: _modes.useNeo ? const OneNeoRenderer() : _visual(mode),
               ),
             ),
             // Soft vignette so the header and dock read cleanly over the scene.

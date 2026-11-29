@@ -43,7 +43,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
   }
 
   Future<void> _refresh() async {
-    if (_busy || _pb7) return;
+    if (_busy || (_trading && _pb7)) return;
     final credential = _credential.text.trim();
     if (!PaperReadOnlyClient.validCredential(credential)) {
       setState(() => _errors['status'] = 'Existing read-only credential required.');
@@ -105,7 +105,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
           if (snapshot == null)
             Text(_errors[endpoint] ?? 'NOT CONNECTED — no verified response.')
           else ...[
-            Text('Recorded snapshot · ${snapshot.generatedAt.toUtc().toIso8601String()} UTC',
+            Text('Recorded snapshot · ${snapshot.generatedAt.toUtc().toIso8601String()}',
                 style: const TextStyle(fontSize: 11)),
             Text('Source: ${_value(snapshot.source['ledger'])} · ${_value(snapshot.source['ledger_status'])}',
                 style: const TextStyle(fontSize: 11)),
@@ -277,6 +277,10 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
         obscureText: true,
         enableSuggestions: false,
         autocorrect: false,
+        onChanged: (_) => setState(() {
+          _snapshots.clear();
+          _errors.clear();
+        }),
         decoration: const InputDecoration(
           labelText: 'Existing app API read-only credential',
           helperText: 'Session only. Never enter broker keys or passwords.',

@@ -17,6 +17,23 @@ void main() {
     expect(parsed.data['metrics']['realised'], 42);
     expect(parsed.session['state'], 'WEEKEND');
   });
+  test('same source and session snapshots agree', () {
+    final status = PaperSnapshot.parse(jsonEncode(fixture()), 'status');
+    final f = fixture()..['endpoint'] = 'trades';
+    expect(PaperSnapshot.parse(jsonEncode(f), 'trades').matchesStatus(status), true);
+  });
+  test('midnight and redeployment source changes cannot mix with status', () {
+    final status = PaperSnapshot.parse(jsonEncode(fixture()), 'status');
+    final f = fixture()..['endpoint'] = 'trades';
+    f['session']['date'] = '2026-11-30';
+    expect(PaperSnapshot.parse(jsonEncode(f), 'trades').matchesStatus(status), false);
+    f['session']['date'] = '2026-11-29';
+    f['source']['deployment_commit'] = 'different';
+    expect(PaperSnapshot.parse(jsonEncode(f), 'trades').matchesStatus(status), false);
+    f['source'].remove('deployment_commit');
+    f['source']['ledger'] = 'other-ledger';
+    expect(PaperSnapshot.parse(jsonEncode(f), 'trades').matchesStatus(status), false);
+  });
   test('wrong endpoint rejected', () {
     expect(() => PaperSnapshot.parse(jsonEncode(fixture()), 'trades'),
         throwsFormatException);

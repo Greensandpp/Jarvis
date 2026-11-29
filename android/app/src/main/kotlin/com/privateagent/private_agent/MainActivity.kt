@@ -770,6 +770,7 @@ class MainActivity : FlutterActivity() {
 
         liveAudio = LiveAudioBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         VoiceCredentialStore(this, flutterEngine.dartExecutor.binaryMessenger)
+        PaperCredentialStore(this, flutterEngine.dartExecutor.binaryMessenger)
         localBrain = LocalBrainBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
         // Native Continuous Speech Channel

@@ -91,7 +91,7 @@ class _OverlayAppState extends State<OverlayApp>
   }
 
   void _onMainAppEvent(dynamic event) {
-    if (event is! String) return;
+    if (!mounted || event is! String) return;
     try {
       final decoded = jsonDecode(event);
       if (decoded is! Map) return;
@@ -252,6 +252,11 @@ class _OverlayAppState extends State<OverlayApp>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _panelHeader(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                  const SizedBox(height: 6),
                  Row(
                    children: [
@@ -284,10 +289,13 @@ class _OverlayAppState extends State<OverlayApp>
                      ],
                    ),
                  const SizedBox(height: 6),
-                Expanded(
-                  child: _screenSummary != null
-                      ? _buildSummaryContent()
-                      : _buildEmptyPrompt(),
+                 if (_screenSummary != null)
+                   SizedBox(height: 230, child: _buildSummaryContent())
+                 else
+                   _buildEmptyPrompt(),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -324,6 +332,7 @@ class _OverlayAppState extends State<OverlayApp>
       ),
     );
     controller.dispose();
+    if (!mounted) return;
     if (name == null || name.isEmpty || name.contains('\n')) return;
     final id = 'app:$name';
     if (_shortcuts.contains(id) || _shortcuts.length >= 20) return;
@@ -417,15 +426,17 @@ class _OverlayAppState extends State<OverlayApp>
         Expanded(
           child: Row(
             children: [
-              const Text(
+              const Flexible(child: Text(
                 'J.A.R.V.I.S.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.2,
                 ),
-              ),
+              )),
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -444,9 +455,18 @@ class _OverlayAppState extends State<OverlayApp>
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: 'Close',
-          icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+          tooltip: 'Minimize to orb',
+          icon: const Icon(Icons.remove_rounded, color: Colors.white70, size: 20),
           onPressed: _collapse,
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+          tooltip: 'Close floating overlay',
+          icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
+          onPressed: () async {
+            await FlutterOverlayWindow.closeOverlay();
+          },
         ),
       ],
     );

@@ -21,6 +21,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
   late bool _trading = widget.initialTrading;
   bool _busy = false;
   bool _pb7 = false;
+  bool _sourceChanged = false;
 
   // Original Command Center IDs, from src/data/modules.ts.
   static const _agents = <(String, String)>[
@@ -54,6 +55,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
       _busy = true;
       _snapshots.clear();
       _errors.clear();
+      _sourceChanged = false;
     });
     try {
       // Status must attest read-only mode before any other endpoint is fetched.
@@ -65,9 +67,15 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
           final status = _snapshots['status'];
           if (endpoint != 'status' &&
               (status == null || !snapshot.matchesStatus(status))) {
-            setState(() => _errors[endpoint] =
-                'SOURCE / SESSION CHANGED — refresh again. Mixed data blocked.');
-            continue;
+            // Do not retain earlier successful responses from a mixed refresh.
+            setState(() {
+              _sourceChanged = true;
+              _snapshots.clear();
+              _errors.clear();
+              _errors['status'] =
+                  'SOURCE / SESSION CHANGED — all results discarded. Refresh again.';
+            });
+            break;
           }
           setState(() => _snapshots[endpoint] = snapshot);
         } catch (_) {
@@ -178,6 +186,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
     final market = _object(_data('market')['indices']);
     final trades = _list(_data('trades')['trades']);
     final rows = _list(_data('ledger')['rows']);
+    final summary = _object(_data('ledger')['summary']);
     final risk = _data('risk');
     final config = _object(status['config']);
     final session = _snapshots['status']?.session ?? const {};
@@ -203,6 +212,10 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
           _row('Running estimate complete', _value(metrics['unrealised_complete'])),
           _row('Current capital', _money(metrics['current_capital'])),
           _row('Free capital', _money(metrics['free'])),
+          _row('Deployed capital', _money(metrics['deployed'])),
+          _row('Fees', _money(metrics['fees'])),
+          _row('Win rate (source value)', _value(metrics['win_rate'])),
+          _row('Deployment', _value(_snapshots['status']?.source['deployment_commit'])),
           _row('Wins / losses', '${_value(metrics['wins'])} / ${_value(metrics['losses'])}'),
           _row('Open / unresolved', '${_value(metrics['open'])} / ${_value(metrics['unresolved'])}'),
           _row('Halt', _value(status['halt'])),
@@ -243,13 +256,21 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
           _row('Total reported by API', _value(_data('trades')['total'])),
         ]),
         _section('Historical P&L · date / daily / EOD capital', 'ledger', [
+          _row('Starting capital', _money(summary['start'])),
+          _row('Ending capital', _money(summary['end'])),
+          _row('Net change', _money(summary['net'])),
+          _row('Return (source value)', _value(summary['ret'])),
+          _row('Days reported', _value(summary['days'])),
+          const Divider(),
           if (rows.isEmpty) const Text('No rows in this response.'),
           for (final item in rows.take(50))
             Builder(builder: (context) {
               final row = _object(item);
               return ListTile(
                 title: Text(_value(row['day'])),
-                subtitle: Text('Daily ${_money(row['net'])} · EOD ${_money(row['closing'])}'),
+                subtitle: Text('NIFTY ${_money(row['nifty'])} · SENSEX ${_money(row['sensex'])}\n'
+                    'Daily ${_money(row['net'])} · EOD ${_money(row['closing'])}\n'
+                    'Phase: ${_value(row['phase'])} · Unresolved: ${_value(row['unresolved'])}'),
               );
             }),
           if (rows.length > 50) const Text('Showing first 50 rows of this response.'),
@@ -257,7 +278,9 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
         _section('Risk controls · read-only', 'risk', [
           _row('Max entry risk (status config)', _money(config['max_risk'])),
           _row('Daily stop (status config)', _money(config['daily_stop'])),
+          _row('Open positions', _value(risk['open_positions'])),
           _row('Open planned risk', _money(risk['open_planned_risk'])),
+          _row('Marked P&L (estimate)', _money(risk['marked_pnl'])),
           _row('Distance to daily trigger', _money(risk['distance_to_daily_trigger'])),
           _row('Halt', _value(risk['halt'])),
         ]),
@@ -314,6 +337,7 @@ class _OneReadOnlyWorkspaceState extends State<OneReadOnlyWorkspace> {
         label: Text(_busy ? 'Reading recorded snapshots…' : 'Refresh Groww PAPER'),
       ),
       if (_errors['status'] != null) Text(_errors['status']!),
+      if (_sourceChanged) const Text('All dashboard and agent figures remain unavailable until a consistent refresh succeeds.'),
       const SizedBox(height: 12),
       ...(_trading ? _dashboard() : _commandCenter()),
     ]),

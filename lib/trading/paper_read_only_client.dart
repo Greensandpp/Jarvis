@@ -12,6 +12,13 @@ class PaperSnapshot {
   final Map<String, dynamic> session, source, data;
   final List<dynamic> unavailable;
 
+  /// A refresh may straddle midnight or a worker redeployment. Do not
+  /// combine account status with records from a different session/source.
+  bool matchesStatus(PaperSnapshot status) =>
+      session['date'] == status.session['date'] &&
+      source['ledger'] == status.source['ledger'] &&
+      source['deployment_commit'] == status.source['deployment_commit'];
+
   static Map<String, dynamic> object(dynamic value) {
     if (value is! Map<String, dynamic>) {
       throw const FormatException('INVALID_OBJECT');

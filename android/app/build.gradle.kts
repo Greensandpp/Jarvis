@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -47,6 +49,26 @@ android {
         }
     }
 
+    // QA release signing. Reads android/key.properties (gitignored, never
+    // committed) when present; otherwise release falls back to the debug key
+    // so CI and contributors can still build. No secret lives in source.
+    val keyProps = Properties().apply {
+        val f = rootProject.file("key.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val hasQaKey = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .all { !keyProps.getProperty(it).isNullOrBlank() }
+    signingConfigs {
+        if (hasQaKey) {
+            create("qa") {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".visualstaging"
@@ -56,9 +78,7 @@ android {
             // Isolated visual-only test APK. Separate from Stable JARVIS and debug staging.
             applicationIdSuffix = ".visualrelease"
             versionNameSuffix = "-visual-release-qa"
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasQaKey) "qa" else "debug")
         }
     }
 }

@@ -145,13 +145,6 @@
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
-        <!-- flutter_local_notifications: delivers the Gold &amp; Silver brief reminders
-             scheduled by the app. Not exported. No boot receiver: the Standard
-             build has no RECEIVE_BOOT_COMPLETED, so reminders are re-scheduled
-             each time the app opens. -->
-        <receiver
-            android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

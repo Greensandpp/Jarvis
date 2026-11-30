@@ -14,7 +14,9 @@ import '../../jarvis_v3/chat_interface_settings.dart';
 import '../../jarvis_v3/intro_narrator.dart';
 import '../../jarvis_v3/one_neo_renderer.dart';
 import '../../jarvis_v3/visual_mode_store.dart';
+import '../../one/system_check.dart';
 import '../../services/bug_hunter/audit_export.dart';
+import '../../trading/paper_read_only_client.dart';
 import '../../services/bug_hunter/system_audit.dart';
 import '../../widgets/jarvis_visual_mode_host.dart';
 import '../command_menu.dart';
@@ -32,7 +34,14 @@ Future<AuditInputs> liveAuditInputs(MediaQueryData? media) async {
   final modes = VisualModeStore.instance;
   await modes.ensureLoaded();
   FlutterTts? tts;
+  final check = OneSystemCheck.instance;
+  final paper = [
+    for (final endpoint in PaperReadOnlyClient.endpoints)
+      (() { final r = check.paperResult(endpoint);
+            return (endpoint: endpoint, state: r.state.label, detail: r.detail); })(),
+  ];
   return AuditInputs(
+    paperEvidence: paper,
     loadAsset: rootBundle.load,
     readPrefs: () async {
       final p = await SharedPreferences.getInstance();

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../one/system_check.dart';
+import '../bug_hunter/bug_hunter_screen.dart';
 
 import '../../services/personality_service.dart';
 import '../../services/ai_service.dart';
@@ -300,11 +300,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Permissions & Telemetry Inboxes',
                   color: const Color(0xFF38BDF8),
                 ),
+                // One canonical audit: this shortcut opens the AI Bug Hunter.
                 ListTile(
-                  leading: const Icon(Icons.health_and_safety_outlined),
-                  title: const Text('Smart System Check'),
+                  key: const ValueKey('settings-bug-hunter'),
+                  leading: const Icon(Icons.bug_report_outlined),
+                  title: const Text('AI Bug Hunter'),
+                  subtitle: const Text('Run Full System Audit'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const SmartSystemCheckScreen(),
+                    builder: (_) => const BugHunterScreen(),
                   )),
                 ),
                 _permissionsCard(),

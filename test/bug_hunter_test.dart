@@ -207,4 +207,23 @@ void main() {
     final zip = ZipDecoder().decodeBytes(auditBundleZip(files));
     expect(zip.files.map((f) => f.name).toSet(), files.keys.toSet());
   });
+
+  test('PAPER evidence: recorded results only; unknown is NOT TESTED, a failure is FAIL', () async {
+    Future<AuditStatus> run(List<({String endpoint, String state, String detail})> e) async {
+      final base = fakeInputs();
+      final inputs = AuditInputs(loadAsset: base.loadAsset, readPrefs: base.readPrefs,
+          permissionStatus: base.permissionStatus, ttsLanguageAvailable: base.ttsLanguageAvailable,
+          selectableModes: base.selectableModes, visualBusModes: base.visualBusModes,
+          currentModel: base.currentModel, introScript: base.introScript, introFields: base.introFields,
+          chatSettings: base.chatSettings, menu: base.menu, media: base.media,
+          appVersion: base.appVersion, buildLabel: base.buildLabel, paperEvidence: e);
+      final f = await SystemAudit(inputs).run();
+      return f.firstWhere((x) => x.id == 'paper.evidence').status;
+    }
+    expect(await run(const []), AuditStatus.notTested);
+    expect(await run([(endpoint: 'status', state: 'UNKNOWN', detail: 'No verified response.')]), AuditStatus.notTested);
+    expect(await run([(endpoint: 'status', state: 'PASS', detail: 'ok'), (endpoint: 'ledger', state: 'FAIL', detail: 'auth')]),
+        AuditStatus.fail);
+    expect(await run([(endpoint: 'status', state: 'PASS', detail: 'ok')]), AuditStatus.pass);
+  });
 }

@@ -54,6 +54,7 @@ class AuditInputs {
     required this.media,
     required this.appVersion,
     required this.buildLabel,
+    this.paperEvidence = const [],
   });
 
   /// Loads a bundled asset (rootBundle.load in production).
@@ -88,6 +89,11 @@ class AuditInputs {
 
   final String appVersion;
   final String buildLabel;
+
+  /// PAPER read-only evidence already recorded by the Trading Center check
+  /// (state PASS / FAIL / UNKNOWN / NOT CONFIGURED). Read only; the audit never
+  /// refreshes it, because that would be a network call.
+  final List<({String endpoint, String state, String detail})> paperEvidence;
 }
 
 typedef AuditProbe = Future<AuditFinding> Function(AuditCheck c, AuditInputs i);
@@ -306,6 +312,17 @@ class SystemAudit {
               ? 'Battery optimisation is off for JARVIS. Background listening still needs a locked-phone test.'
               : 'Battery optimisation is on (Android default). Always Listen in the background is opt-in; test it with the phone locked.');
     }, verifiable: false),
+
+    // ---- Trading (PAPER, read-only evidence) ----
+    AuditCheck('paper.evidence', 'Trading (PAPER)', 'Recorded PAPER read-only evidence', (c, i) async {
+      final e = i.paperEvidence;
+      if (e.isEmpty) return _f(c, AuditStatus.notTested, 'No PAPER endpoints reported.');
+      final lines = e.map((x) => '${x.endpoint}: ${x.state} (${x.detail})').join('; ');
+      if (e.any((x) => x.state == 'FAIL')) return _f(c, AuditStatus.fail, lines);
+      if (e.every((x) => x.state == 'PASS')) return _f(c, AuditStatus.pass, lines);
+      return _f(c, AuditStatus.notTested,
+          '$lines. Run the check in Trading Center to record fresh evidence (expires after 75 s).');
+    }),
 
     // ---- Voice ----
     for (final v in const [('en-IN', 'English (India)'), ('ta-IN', 'Tamil')])

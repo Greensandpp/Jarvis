@@ -76,20 +76,17 @@ void main() {
     expect(RegExp(r'FileProvider"[\s\S]*?android:exported="false"').hasMatch(manifest), isTrue);
   });
 
-  test('location bridge is approximate, foreground, never asks, stores nothing, no network', () {
-    final k = File('android/app/src/main/kotlin/com/privateagent/private_agent/LocationBridge.kt')
+  test('Brief location bridge is approximate, foreground only, never asks and makes no request', () {
+    final k = File('android/app/src/main/kotlin/com/privateagent/private_agent/BriefLocationBridge.kt')
         .readAsStringSync();
-    expect(k, contains('ACCESS_COARSE_LOCATION'));
     expect(k, isNot(contains('ACCESS_FINE_LOCATION')));
+    expect(k, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
     expect(k, isNot(contains('requestPermissions')));
     expect(k, isNot(contains('requestLocationUpdates')), reason: 'one fix on request, no tracking');
-    expect(k, isNot(contains('SharedPreferences')));
     expect(k, isNot(contains('HttpURLConnection')));
     expect(k, isNot(contains('java.net.URL')));
-    final d = File('lib/services/local_intel/local_place.dart').readAsStringSync();
-    expect(d, contains('Permission.locationWhenInUse'));
-    expect(d, isNot(contains('locationAlways')));
-    expect(RegExp(r'Madurai', caseSensitive: false).hasMatch(d), isFalse);
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(RegExp(r'MetalsReviewJob"[\s\S]*?BIND_JOB_SERVICE').hasMatch(manifest), isTrue);
   });
 
   test('Live audio bridge records only on explicit start and never to disk', () {

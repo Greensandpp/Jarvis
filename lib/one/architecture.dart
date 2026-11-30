@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../jarvis_v3/one_neo_renderer.dart';
+import '../services/settings_service.dart';
+import '../services/voice_service.dart';
 import '../screens/brain/one_read_only_workspace.dart';
 import 'local_debate.dart';
 import 'system_check.dart';
@@ -88,8 +90,28 @@ final _stages = <(String, String, List<String>)>[
   ('Return to owner', 'Final output', ['YOU']),
 ];
 
+/// Short spoken titles for the 12 stages (English, Tamil), in stage order.
+const stageNarration = <(String, String)>[
+  ('Your request.', 'உங்கள் கோரிக்கை.'),
+  ('JARVIS reads intent and language.', 'ஜார்விஸ் நோக்கத்தையும் மொழியையும் புரிந்துகொள்கிறது.'),
+  ('Core selects a provider and recalls approved memory.', 'கோர் வழங்குநரைத் தேர்ந்து அனுமதித்த நினைவை எடுக்கிறது.'),
+  ('Mission Control shortlists providers.', 'மிஷன் கண்ட்ரோல் வழங்குநர்களைத் தேர்கிறது.'),
+  ('The task is split across agents.', 'பணி ஏஜென்ட்களுக்குப் பிரிக்கப்படுகிறது.'),
+  ('Specialists debate.', 'நிபுணர்கள் விவாதிக்கிறார்கள்.'),
+  ('Quality check.', 'தரச் சோதனை.'),
+  ('A fault is found and repaired.', 'பிழை கண்டறிந்து சரிசெய்யப்படுகிறது.'),
+  ('Returned for validation.', 'மீண்டும் சரிபார்ப்புக்கு அனுப்பப்படுகிறது.'),
+  ('Independent arbitration.', 'சுயாதீன நடுவர் முடிவு.'),
+  ('Approved output is saved.', 'அனுமதிக்கப்பட்ட முடிவு சேமிக்கப்படுகிறது.'),
+  ('Back to you.', 'மீண்டும் உங்களிடம்.'),
+];
+
 class ArchitectureScreen extends StatefulWidget {
-  const ArchitectureScreen({super.key});
+  const ArchitectureScreen({super.key, this.speak, this.stopSpeech});
+
+  /// Narration hooks (tests inject fakes; production uses the one voice queue).
+  final Future<void> Function(String text, String languageTag)? speak;
+  final Future<void> Function()? stopSpeech;
 
   @override
   State<ArchitectureScreen> createState() => _ArchitectureScreenState();
@@ -105,6 +127,31 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
   bool _preview = false;
   bool _paused = false;
   bool _fullscreen = false;
+  static const _muteKey = 'one_architecture_narration_muted_v1';
+  bool _muted = false;
+  bool _speaking = false;
+  int _spokenStage = -1;
+
+  bool get _tamil => SettingsService.instance.replyLanguage == 'tamil';
+
+  Future<void> _say(String text) => (widget.speak ??
+      (t, tag) => VoiceService.instance.speakIn(t, languageTag: tag, neuralVoice: '', female: true))(
+      text, _tamil ? 'ta-IN' : 'en-IN');
+
+  Future<void> _stopSpeech() => (widget.stopSpeech ?? VoiceService.instance.stopSpeaking)();
+
+  /// One line per stage, never overlapping: if the previous line is still
+  /// playing, this stage's line is skipped rather than queued or cut.
+  void _narrate() {
+    if (!_preview || _muted || _paused) return;
+    final index = (_clock.value * _stages.length).floor().clamp(0, _stages.length - 1);
+    if (index == _spokenStage) return;
+    _spokenStage = index;
+    if (_speaking || index >= stageNarration.length) return;
+    final (en, ta) = stageNarration[index];
+    _speaking = true;
+    _say(_tamil ? ta : en).whenComplete(() => _speaking = false);
+  }
 
   @override
   void initState() {
@@ -113,7 +160,8 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
         AnimationController(vsync: this, duration: const Duration(seconds: 19))
           ..addStatusListener((status) {
             if (status == AnimationStatus.completed) _finish();
-          });
+          })
+          ..addListener(_narrate);
     _expiry = Timer.periodic(const Duration(seconds: 5), (_) {
       if (mounted && !_preview) setState(() {});
     });
@@ -123,7 +171,10 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    setState(() => _seconds = (prefs.getInt(_durationKey) ?? 19).clamp(12, 30));
+    setState(() {
+      _seconds = (prefs.getInt(_durationKey) ?? 19).clamp(12, 30);
+      _muted = prefs.getBool(_muteKey) ?? false;
+    });
     if (prefs.getBool(_seenKey) != true &&
         !MediaQuery.disableAnimationsOf(context))
       _replay();
@@ -133,6 +184,7 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
     final reduced = MediaQuery.disableAnimationsOf(context);
     _clock.duration = Duration(seconds: _seconds);
     _clock.value = 0;
+    _spokenStage = -1;
     setState(() {
       _preview = true;
       _paused = reduced;
@@ -142,6 +194,7 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
 
   void _finish() {
     _clock.stop();
+    unawaited(_stopSpeech());
     setState(() => _preview = false);
     unawaited(
       SharedPreferences.getInstance()
@@ -152,6 +205,7 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
 
   @override
   void dispose() {
+    if (_preview) unawaited(_stopSpeech());
     _expiry?.cancel();
     _clock.dispose();
     super.dispose();
@@ -293,6 +347,7 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
                   onPressed: () {
                     setState(() => _paused = !_paused);
                     if (_paused) {
+                      unawaited(_stopSpeech());
                       _clock.stop();
                     } else {
                       _clock.forward();
@@ -306,6 +361,16 @@ class _ArchitectureScreenState extends State<ArchitectureScreen>
                       _clock.value = (index + 1.01) / _stages.length,
                   child: const Text('Next stage'),
                 ),
+              OutlinedButton.icon(
+                key: const ValueKey('architecture-mute'),
+                onPressed: () {
+                  setState(() => _muted = !_muted);
+                  if (_muted) unawaited(_stopSpeech());
+                  unawaited(SharedPreferences.getInstance().then((p) => p.setBool(_muteKey, _muted)));
+                },
+                icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
+                label: Text(_muted ? 'Voice off' : 'Voice on'),
+              ),
               FilledButton(onPressed: _finish, child: const Text('Skip')),
             ],
           ),

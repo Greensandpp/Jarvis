@@ -36,7 +36,12 @@ android {
             "android-x64" to "x86_64")
         val requested = (project.findProperty("target-platform") as String?)
             ?.split(',')?.mapNotNull { abiFor[it.trim()] }.orEmpty()
-        if (requested.isNotEmpty()) ndk { abiFilters += requested }
+        // The Flutter Gradle plugin resets defaultConfig abiFilters to every
+        // platform, so ABIs that were not requested are excluded at packaging.
+        if (requested.isNotEmpty()) {
+            val unwanted = abiFor.values.filter { it !in requested }
+            packaging { jniLibs { excludes += unwanted.map { "lib/$it/**" } } }
+        }
     }
 
     // One codebase, two separately installable apps (distinct application IDs,

@@ -26,6 +26,7 @@ import '../../jarvis_v3/appearance_settings.dart';
 import '../../jarvis_v3/jarvis_v3_home.dart';
 import '../sessions/session_detail_screen.dart';
 import '../settings/settings_screen.dart';
+import '../command_menu.dart';
 import '../brain/one_read_only_workspace.dart';
 
 /// Main screen: live task transcript, task input with voice, overlay toggle.
@@ -233,8 +234,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   JarvisV3Bindings? _v3Bindings;
 
-  void _openSettings() => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+  // Top-right menu: Settings, Project Center and AI Bug Hunter (one entry each).
+  void _openSettings() => showCommandMenu(context);
 
   /// JARVIS mode: the V3 main screen (humanoid-centred, neon chat, one dock).
   Widget _buildJarvisV3(ThemeData theme) {
@@ -421,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               key: const ValueKey('drawer-assistant-mode'),
               leading: const Icon(Icons.blur_circular),
               title: const Text('Models', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('JARVIS, AIRA, Office, APEX, MIRA, Serpent',
+              subtitle: const Text('NEO 42 original models, JARVIS Core, Office, APEX, MIRA',
                   style: TextStyle(fontSize: 11)),
               onTap: () {
                 Navigator.of(context).pop();

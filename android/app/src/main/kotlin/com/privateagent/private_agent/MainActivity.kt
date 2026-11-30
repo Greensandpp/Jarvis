@@ -53,6 +53,8 @@ class MainActivity : FlutterActivity() {
     // Owner-opted-in Gemini Live audio I/O (foreground only).
     private var liveAudio: LiveAudioBridge? = null
     private var localBrain: LocalBrainBridge? = null
+    private var briefLocation: BriefLocationBridge? = null
+    private var metalsChannel: MethodChannel? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var recognitionIntent: Intent? = null
     private var offlineRecognition = true
@@ -198,6 +200,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onStop() {
+        briefLocation?.stop() // location fix is foreground-only
         // Live voice is foreground-only: never keep the microphone open in background.
         liveAudio?.release()
         super.onStop()
@@ -765,9 +768,57 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // A tapped "Listen" action on a metals notification brings the nonce here;
+    // Dart asks for the text with takeVoice once the window has focus.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasExtra(MetalsSchedule.VOICE_EXTRA)) metalsChannel?.invokeMethod("voiceAvailable", null)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && intent.hasExtra(MetalsSchedule.VOICE_EXTRA)) metalsChannel?.invokeMethod("voiceAvailable", null)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        briefLocation = BriefLocationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        metalsChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MetalsSchedule.CHANNEL).also {
+            it.setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "status" -> result.success(MetalsSchedule.status(this))
+                        "configure" -> result.success(MetalsSchedule.configure(
+                            this,
+                            call.argument<Any>("enabled") == true,
+                            call.argument<Int>("morning") ?: 585,
+                            call.argument<Int>("afternoon") ?: 945,
+                        ))
+                        "publish" -> result.success(MetalsSchedule.publish(
+                            this,
+                            call.argument<List<*>>("signals") ?: emptyList<Any>(),
+                            call.argument<String>("language") ?: "off",
+                            false,
+                            call.argument<String>("scope"),
+                        ))
+                        "takeVoice" -> {
+                            val voice = if (hasWindowFocus()) {
+                                MetalsSchedule.takeVoice(this, intent.getStringExtra(MetalsSchedule.VOICE_EXTRA))
+                            } else {
+                                null
+                            }
+                            if (voice != null) intent.removeExtra(MetalsSchedule.VOICE_EXTRA)
+                            result.success(voice)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("METALS_SCHEDULE_ERROR", "Android could not complete the metals action.", null)
+                }
+            }
+        }
         liveAudio = LiveAudioBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         VoiceCredentialStore(this, flutterEngine.dartExecutor.binaryMessenger)
         PaperCredentialStore(this, flutterEngine.dartExecutor.binaryMessenger)

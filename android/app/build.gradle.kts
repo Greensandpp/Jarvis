@@ -84,8 +84,10 @@ android {
 
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".visualstaging"
-            versionNameSuffix = "-visual-staging"
+            // ONE Complete QA 1.5.1 (owner APK): com.greensoil.jarvis.unified.full.onecompleteqa,
+            // versionName 1.5.1-full-one-complete-qa, versionCode 2007.
+            applicationIdSuffix = ".onecompleteqa"
+            versionNameSuffix = "-one-complete-qa"
         }
         release {
             // Isolated visual-only test APK. Separate from Stable JARVIS and debug staging.

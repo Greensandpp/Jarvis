@@ -135,10 +135,11 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     expect(conversationOpacity(tester), 1, reason: 'kept during speech');
     fake.idle();
-    await tester.pump(const Duration(seconds: 7));
+    // ONE 1.5.1 default: 3 s idle countdown.
+    await tester.pump(const Duration(seconds: 2));
     expect(conversationOpacity(tester), 1, reason: 'countdown starts after speaking ends');
     await tester.pump(const Duration(seconds: 2));
-    expect(conversationOpacity(tester), 0, reason: 'hidden after 8 s idle');
+    expect(conversationOpacity(tester), 0, reason: 'hidden after 3 s idle');
     // History remains available through its explicit title control.
     expect(find.text('It is ten thirty.'), findsOneWidget);
     tester.state<JarvisV3HomeState>(find.byType(JarvisV3Home)).autoHide.reveal();
@@ -148,11 +149,19 @@ void main() {
     expect(find.byKey(const ValueKey('v3-dock')), findsOneWidget);
   });
 
-  testWidgets('input focus pauses auto-hide', (tester) async {
+  // ONE 1.5.1 holds the conversation while the keyboard is open (bottom inset),
+  // not on focus alone, and releases it when the keyboard closes.
+  testWidgets('an open keyboard pauses auto-hide', (tester) async {
     await pumpHome(tester);
     await tester.tap(find.byKey(const ValueKey('v3-dock-input')));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    tester.state<JarvisV3HomeState>(find.byType(JarvisV3Home)).didChangeMetrics();
     await tester.pump(const Duration(seconds: 20));
     expect(conversationOpacity(tester), 1);
+    tester.view.resetViewInsets();
+    tester.state<JarvisV3HomeState>(find.byType(JarvisV3Home)).didChangeMetrics();
+    await tester.pump(const Duration(seconds: 4));
+    expect(conversationOpacity(tester), 0);
   });
 
   testWidgets('an error stays visible until dismissed', (tester) async {

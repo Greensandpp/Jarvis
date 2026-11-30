@@ -2,16 +2,22 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import 'assistant_activity.dart';
+
 /// Offline, renderer-only WebView. This widget owns no native command,
 /// microphone, audio, trading credential or network monitoring service.
 class OneNeoRenderer extends StatefulWidget {
-  const OneNeoRenderer({super.key, this.command = false, this.intro,
-      this.introSound = true, this.onIntroLine, this.onIntroDone});
+  const OneNeoRenderer({super.key, this.command = false, this.studio = false, this.activity,
+      this.intro, this.introSound = true, this.onIntroLine, this.onIntroDone});
   final bool command;
+  final bool studio;
+  final ValueListenable<AssistantActivity>? activity;
 
   /// When set (en / ta / tanglish) the page runs the original cinematic intro.
   final String? intro;
@@ -37,9 +43,12 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
   bool _ready = false;
   bool _resumed = true;
   String? _error;
+  InAppWebViewController? _controller;
+  bool _pageLoaded = false;
 
   bool get _isIntro => OneNeoRenderer.introLanguages.contains(widget.intro);
-  String get _view => _isIntro ? 'intro' : widget.command ? 'command' : 'visual';
+  String get _view => _isIntro ? 'intro' : widget.command ? 'command' : studioView;
+  String get studioView => widget.studio ? 'studio' : 'visual';
   Map<String, String> get _query => _isIntro
       ? {'view': 'intro', 'lang': widget.intro!, 'sound': widget.introSound ? '1' : '0'}
       : {'view': _view};
@@ -81,29 +90,66 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _resumed = WidgetsBinding.instance.lifecycleState == null ||
+    _resumed =
+        WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    widget.activity?.addListener(_publishActivity);
     _prepare();
+  }
+
+  @override
+  void didUpdateWidget(OneNeoRenderer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activity != widget.activity) {
+      oldWidget.activity?.removeListener(_publishActivity);
+      widget.activity?.addListener(_publishActivity);
+      _publishActivity();
+    }
+  }
+
+  Future<void> _publishActivity() async {
+    final controller = _controller;
+    final activity = widget.activity?.value;
+    if (!mounted ||
+        !_resumed ||
+        !_pageLoaded ||
+        controller == null ||
+        activity == null ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    try {
+      await controller.evaluateJavascript(
+        source:
+            'window.dispatchEvent(new CustomEvent("gs:assistant-activity",'
+            '{detail:${jsonEncode(activity.name)}}));',
+      );
+    } on PlatformException {
+      // The platform view may close while a tab or model is being switched.
+    }
   }
 
   Future<void> _prepare() async {
     try {
       if (!Platform.isAndroid) throw StateError('Android QA host required');
-      final manifest = jsonDecode(await rootBundle.loadString(
-          'assets/one_web/build-manifest.json'));
-      if (manifest is! Map || manifest['schema'] != 'gs.one.native.assets.v1' ||
+      final manifest = jsonDecode(
+        await rootBundle.loadString('assets/one_web/build-manifest.json'),
+      );
+      if (manifest is! Map ||
+          manifest['schema'] != 'gs.one.native.assets.v1' ||
           manifest['ready'] != true) {
         throw StateError('Native renderer build not staged');
       }
       await rootBundle.loadString('assets/one_web/native.html');
-      // WebViewAssetLoader is the androidx.webkit request interceptor: it is a
-      // library shim, not a WebView feature, so no feature probe applies.
       if (mounted) setState(() => _ready = true);
     } catch (_) {
       _endIntro(); // never hold the owner on an intro that cannot load
-      if (mounted) setState(() =>
-          _error = 'Original NEO renderer build is not staged or supported. '
-              'Choose an original native model while build QA is pending.');
+      if (mounted)
+        setState(
+          () => _error =
+              'Original NEO renderer build is not staged or supported. '
+              'Choose an original native model while build QA is pending.',
+        );
     }
   }
 
@@ -116,14 +162,21 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
 
   @override
   void dispose() {
+    widget.activity?.removeListener(_publishActivity);
+    _controller = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return Center(child: Padding(
-      padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center)));
+    if (_error != null)
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(_error!, textAlign: TextAlign.center),
+        ),
+      );
     if (!_ready) return const Center(child: CircularProgressIndicator());
     // Dispose hidden renderers instead of running a second animation engine.
     if (!_resumed || ModalRoute.of(context)?.isCurrent == false) {
@@ -133,15 +186,18 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
       key: ValueKey(_view),
       initialUrlRequest: URLRequest(url: WebUri(_uri.toString())),
       initialUserScripts: UnmodifiableListView<UserScript>([
-        UserScript(source: '''
+        UserScript(
+          source: '''
           try {
             if (navigator.serviceWorker) {
               navigator.serviceWorker.register = () =>
                 Promise.reject(new Error('Service worker disabled'));
             }
           } catch (_) {}
-        ''', injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-          forMainFrameOnly: true),
+        ''',
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+        ),
       ]),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
@@ -152,8 +208,12 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
         javaScriptCanOpenWindowsAutomatically: false,
         supportMultipleWindows: false,
         useShouldOverrideUrlLoading: true,
+        useShouldInterceptRequest: true,
+        allowContentAccess: false,
+        allowFileAccess: false,
         allowFileAccessFromFileURLs: false,
         allowUniversalAccessFromFileURLs: false,
+        geolocationEnabled: false,
         cacheMode: CacheMode.LOAD_NO_CACHE,
         useHybridComposition: true,
         webViewAssetLoader: WebViewAssetLoader(
@@ -161,11 +221,33 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
         ),
       ),
       onCreateWindow: (_, __) async => false,
+      onWebViewCreated: (controller) {
+        _controller = controller;
+        _pageLoaded = false;
+      },
+      onLoadStart: (controller, _) {
+        if (identical(controller, _controller)) _pageLoaded = false;
+      },
+      onLoadStop: (controller, url) async {
+        if (!mounted || !identical(controller, _controller)) return;
+        _pageLoaded = _trusted(
+          url == null ? null : Uri.tryParse(url.toString()),
+        );
+        await _publishActivity();
+      },
+      // The plugin serves APK assets before invoking this fallback.
+      shouldInterceptRequest: (_, _) async => WebResourceResponse(
+        statusCode: 403,
+        reasonPhrase: 'Forbidden',
+        contentType: 'text/plain',
+        headers: const {'Cache-Control': 'no-store'},
+      ),
       shouldOverrideUrlLoading: (_, action) async {
         final raw = action.request.url;
         return action.isForMainFrame &&
-            _trusted(raw == null ? null : Uri.tryParse(raw.toString()))
-            ? NavigationActionPolicy.ALLOW : NavigationActionPolicy.CANCEL;
+                _trusted(raw == null ? null : Uri.tryParse(raw.toString()))
+            ? NavigationActionPolicy.ALLOW
+            : NavigationActionPolicy.CANCEL;
       },
       // No JavaScript bridge registration. No token or sensitive action
       // crosses this renderer boundary.
@@ -173,7 +255,9 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
       onReceivedError: (_, request, error) {
         if (request.isForMainFrame == true) _endIntro();
         if (request.isForMainFrame == true && mounted) {
-          setState(() => _error = 'NEO local renderer load failed. Build QA required.');
+          setState(
+            () => _error = 'NEO local renderer load failed. Build QA required.',
+          );
         }
       },
     );

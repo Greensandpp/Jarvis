@@ -9,6 +9,7 @@ import 'app.dart';
 import 'jarvis_v3/hologram_theme_store.dart';
 import 'jarvis_v3/chat_interface_settings.dart';
 import 'overlay/overlay_app.dart';
+import 'one/metals_automation.dart';
 import 'services/ai_service.dart';
 import 'services/calendar_reminder_service.dart';
 import 'services/hermes_evolution_service.dart';
@@ -22,6 +23,12 @@ import 'services/task_executor.dart';
 import 'services/telegram_service.dart';
 import 'services/todo_service.dart';
 import 'services/voice_service.dart';
+
+@pragma('vm:entry-point')
+Future<void> metalsReviewMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await runScheduledMetalsReview();
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +59,44 @@ Future<void> main() async {
   _wireTelegram(executor, settings);
   _wireOverlayCommands(executor);
 
+  WidgetsBinding.instance.addObserver(_MetalsVoiceObserver());
   runApp(const PrivateAgentApp());
+}
+
+class _MetalsVoiceObserver extends WidgetsBindingObserver {
+  _MetalsVoiceObserver() {
+    metalsChannel.setMethodCallHandler((call) async {
+      if (call.method == 'voiceAvailable') await _speak();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _speak());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_speak());
+  }
+
+  Future<void> _speak() async {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
+    try {
+      final item = await metalsChannel.invokeMapMethod<String, String>(
+        'takeVoice',
+      );
+      if (item == null) return;
+      await VoiceService.instance.speakIn(
+        item['text']!,
+        languageTag: item['language']!,
+        neuralVoice: '',
+        offlineOnly: true,
+        female: true,
+      );
+    } on MissingPluginException {
+      // The Android scheduler channel is unavailable on other platforms.
+    } on PlatformException {
+      // Notification text remains available when foreground voice fails.
+    }
+  }
 }
 
 /// Telegram bot -> task executor wiring.

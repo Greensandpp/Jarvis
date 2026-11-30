@@ -135,6 +135,17 @@ void main() {
     expect(r, contains('no permission requests, purchases, trades, messages or network calls'));
   });
 
+  test('one Command Center menu: original 1.5.1 routes plus Customization Studio and AI Bug Hunter', () {
+    expect(commandMenuEntries.map((e) => e.title), [
+      'Home', 'AI Intelligence & Mission Control', 'JARVIS Architecture', 'Trading Center',
+      'Personal Assistant', 'ONE Memory & History', 'Project Center', 'Customization Studio',
+      'AI Bug Hunter', 'System Settings',
+    ]);
+    // Entries without a screen are host actions, never dead items.
+    expect(commandMenuEntries.where((e) => e.builder == null).map((e) => e.id).toSet(),
+        {'home', 'personal-assistant'});
+  });
+
   test('top-right menu registry has exactly one AI Bug Hunter and one Project Center', () {
     final titles = commandMenuEntries.map((e) => e.title).toList();
     expect(titles.where((t) => t == 'AI Bug Hunter').length, 1);
@@ -152,16 +163,14 @@ void main() {
             : e,
     ];
     await tester.pumpWidget(MaterialApp(home: Builder(builder: (ctx) => Scaffold(
-      body: Center(child: TextButton(
-        key: const ValueKey('open'),
-        onPressed: () => showCommandMenu(ctx, entries: entries),
-        child: const Text('menu'))),
+      body: ListView(children: commandMenuTiles(ctx, actions: const {}, entries: entries)),
     ))));
-    await tester.tap(find.byKey(const ValueKey('open')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('command-menu-bug-hunter')), findsOneWidget);
     expect(find.byKey(const ValueKey('command-menu-project-center')), findsOneWidget);
     expect(find.text('AI Bug Hunter'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('command-menu-bug-hunter')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('command-menu-bug-hunter')));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {

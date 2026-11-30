@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.0+2
+version: 1.5.1+2007
 
 environment:
   sdk: ^3.12.2
@@ -80,11 +80,9 @@ dependencies:
   # Formatting
   intl: ^0.20.3
 
-  # Already resolved via flutter_local_notifications; declared because
-  # Local Intelligence uses them directly (brief reminders, Tamil news RSS).
-  timezone: ^0.11.1
+  # Imported directly (already resolved transitively): xml by the recovered
+  # ONE news/metals code, archive by the Bug Hunter QA bundle.
   xml: ^7.0.1
-  # Already resolved transitively; the Bug Hunter writes its QA bundle as a ZIP.
   archive: ^4.0.7
 
   # Overlay window

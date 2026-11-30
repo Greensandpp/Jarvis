@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:intl/intl.dart';
 
-import '../../models/task_history_entry.dart';
 import '../../services/calendar_reminder_service.dart';
 import '../../services/jarvis_service.dart';
 import '../../services/notes_knowledge_service.dart';
@@ -22,15 +21,10 @@ import '../../widgets/glass_widgets.dart';
 // ignore: deprecated_member_use
 import '../../widgets/jarvis_visual_mode_host.dart';
 import '../../widgets/status_chip.dart';
-import '../../jarvis_v3/appearance_settings.dart';
-import '../../jarvis_v3/jarvis_v3_home.dart';
-import '../sessions/session_detail_screen.dart';
-import '../settings/settings_screen.dart';
 import '../command_menu.dart';
-import '../brain/one_read_only_workspace.dart';
-import '../local_intel/local_intel_screen.dart';
-import '../architecture_demo/architecture_demo_screen.dart';
-import '../../services/local_intel/brief_schedule.dart';
+import '../../one/metals_brief_screen.dart';
+import '../../jarvis_v3/jarvis_v3_home.dart';
+import '../settings/settings_screen.dart';
 
 /// Main screen: live task transcript, task input with voice, overlay toggle.
 class HomeScreen extends StatefulWidget {
@@ -59,9 +53,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    // Reminders have no boot receiver in Standard; re-set them on every open
-    // (never prompts; only an explicit Save may ask for permission).
-    BriefSchedule.instance.apply().ignore();
     WidgetsBinding.instance.addObserver(this);
     _executor.addListener(_onExecutorUpdate);
     // Owner-selected startup: always show the JARVIS ARC, never Phone Agent.
@@ -240,8 +231,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   JarvisV3Bindings? _v3Bindings;
 
-  // Top-right menu: Settings, Project Center and AI Bug Hunter (one entry each).
-  void _openSettings() => showCommandMenu(context);
 
   /// JARVIS mode: the V3 main screen (humanoid-centred, neon chat, one dock).
   Widget _buildJarvisV3(ThemeData theme) {
@@ -252,9 +241,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       drawer: _sessionsDrawer(theme),
       body: JarvisV3Home(
         bindings: bindings,
+        // Both corners open the one Command Center menu (no duplicate routes).
         onOpenMenu: () => _scaffoldKey.currentState?.openDrawer(),
-        onOpenSettings: _openSettings,
-        onLongPressTitle: () => showAssistantModeSheet(context),
+        onOpenSettings: () => _scaffoldKey.currentState?.openDrawer(),
       ),
     );
   }
@@ -369,169 +358,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Sessions sidebar (navigation drawer)
   // ------------------------------------------------------------------
 
-  Widget _sessionsDrawer(ThemeData theme) {
-    final entries = _executor.historyEntries;
-    final isDark = theme.brightness == Brightness.dark;
+  void _openSection(String title, List<Widget> Function() items) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)),
+        body: ListView(children: items())),
+    ));
+  }
 
-    return Drawer(
-      backgroundColor: isDark ? const Color(0xEE090E17) : const Color(0xEEFFFFFF),
-      elevation: 0,
-      child: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'GreenSoil ONE',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'JARVIS · Command Center · PAPER Trading',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+  Widget _sessionsDrawer(ThemeData theme) {
+    void screen(Widget widget) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => widget),
+    );
+    return Drawer(child: SafeArea(child: ListView(children: [
+      const ListTile(title: Text('GreenSoil ONE')),
+      ...commandMenuTiles(context, close: () => Navigator.of(context).pop(), actions: {
+        'home': () {
+          if (_mode != AppMode.jarvis) _selectMode(AppMode.jarvis);
+        },
+        'personal-assistant': () => _openSection('Personal Assistant', () => [
             ListTile(
-              key: const ValueKey('drawer-command-center'),
-              leading: const Icon(Icons.psychology_outlined),
-              title: const Text('Command Center'),
-              subtitle: const Text('Nine read-only agents'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const OneReadOnlyWorkspace()));
-              },
+              leading: const Icon(Icons.today_outlined),
+              title: const Text('JARVIS Daily Brief'),
+              onTap: () => screen(const MetalsBriefScreen()),
             ),
-            ListTile(
-              key: const ValueKey('drawer-architecture-demo'),
-              leading: const Icon(Icons.account_tree_outlined),
-              title: const Text('How JARVIS thinks'),
-              subtitle: const Text('Animated agent architecture demo · illustrative'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const ArchitectureDemoScreen()));
-              },
-            ),
-            ListTile(
-              key: const ValueKey('drawer-local-intel'),
-              leading: const Icon(Icons.diamond_outlined),
-              title: const Text('Gold, Silver & Local'),
-              subtitle: const Text('Prices, signal with evidence, weather, Tamil news'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const LocalIntelScreen()));
-              },
-            ),
-            ListTile(
-              key: const ValueKey('drawer-trading-dashboard'),
-              leading: const Icon(Icons.candlestick_chart),
-              title: const Text('Trading Dashboard'),
-              subtitle: const Text('Groww PAPER / PB7 · read-only'),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const OneReadOnlyWorkspace(initialTrading: true)));
-              },
-            ),
-            ListTile(
-              key: const ValueKey('drawer-assistant-mode'),
-              leading: const Icon(Icons.blur_circular),
-              title: const Text('Models', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('NEO 42 original models, JARVIS Core, Office, APEX, MIRA',
-                  style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                if (_mode != AppMode.jarvis) _selectMode(AppMode.jarvis);
-                showAssistantModeSheet(context);
-              },
-            ),
-            ListTile(
-              key: const ValueKey('drawer-appearance'),
-              leading: const Icon(Icons.palette_outlined),
-              title: const Text('Appearance', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Chat auto-hide, glow, intro, animation presets',
-                  style: TextStyle(fontSize: 11)),
-              onTap: () {
-                Navigator.of(context).pop();
-                Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const AppearanceSettingsScreen()));
-              },
-            ),
-            if (BuildProfile.fullControl)
-              ListTile(
-                leading: Icon(_overlayActive ? Icons.bubble_chart : Icons.bubble_chart_outlined),
-                title: Text(_overlayActive ? 'Disable Arc Reactor' : 'Enable Arc Reactor',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _toggleOverlay();
-                },
-              ),
-            const Divider(indent: 12, endIndent: 12),
-            if (_executor.isBusy)
-              ListTile(
-                dense: true,
-                leading: const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-                title: Text(
-                  _executor.currentGoal ?? 'Running task…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: const Text(
-                  'Live session in progress',
-                  style: TextStyle(fontSize: 11),
-                ),
-                onTap: () => Navigator.of(context).pop(),
-              ),
-            ListTile(
-              leading: const Icon(Icons.add_comment_outlined),
-              title: const Text(
-                'New chat',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text(
-                'Clear the live transcript',
-                style: TextStyle(fontSize: 11),
-              ),
-              enabled: !_executor.isBusy,
-              onTap: () {
-                Navigator.of(context).pop();
-                _executor.clearTranscript();
-              },
-            ),
-            const Divider(indent: 12, endIndent: 12),
-            ExpansionTile(
-              key: const ValueKey('drawer-optional-tools'),
-              leading: const Icon(Icons.build_outlined),
-              title: const Text('Optional tools'),
-              subtitle: const Text('Productivity and legacy modes'),
-              children: [
             ListTile(
               leading: const Icon(Icons.swap_horiz_rounded),
               title: const Text('Legacy Chat / Agent modes', style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () {
-                Navigator.of(context).pop();
                 _showModePicker();
               },
             ),
@@ -543,7 +396,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: const TextStyle(fontSize: 11),
               ),
               onTap: () {
-                Navigator.of(context).pop();
                 _showTodosSheet();
               },
             ),
@@ -555,7 +407,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: const TextStyle(fontSize: 11),
               ),
               onTap: () {
-                Navigator.of(context).pop();
                 _showCalendarSheet();
               },
             ),
@@ -567,7 +418,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: const TextStyle(fontSize: 11),
               ),
               onTap: () {
-                Navigator.of(context).pop();
                 _showNotesSheet();
               },
             ),
@@ -579,7 +429,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: TextStyle(fontSize: 11),
               ),
               onTap: () {
-                Navigator.of(context).pop();
                 showDialog(
                   context: context,
                   barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -587,79 +436,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 );
               },
             ),
-              ],
-            ),
-            const Divider(indent: 12, endIndent: 12),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-              child: Text(
-                'RECENT SESSIONS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.1,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            if (BuildProfile.fullControl)
+              ListTile(
+                leading: Icon(_overlayActive ? Icons.bubble_chart : Icons.bubble_chart_outlined),
+                title: Text(_overlayActive ? 'Disable Arc Reactor' : 'Enable Arc Reactor',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () {
+                  _toggleOverlay();
+                },
               ),
-            ),
-            if (entries.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                child: Text(
-                  'No saved sessions yet.\nRun a task and it will appear here.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            for (final entry in entries) _sessionTile(theme, entry),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
-    );
+        ]),
+      }),
+    ])));
   }
 
-  Widget _sessionTile(ThemeData theme, TaskHistoryEntry entry) {
-    final (icon, color) = switch (entry.status) {
-      TaskStatus.success => (Icons.check_circle_outline, Colors.green),
-      TaskStatus.failed => (Icons.error_outline, AppTheme.danger),
-      TaskStatus.cancelled => (
-        Icons.stop_circle_outlined,
-        theme.colorScheme.onSurfaceVariant,
-      ),
-    };
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      leading: Icon(icon, color: color, size: 22),
-      title: Text(
-        entry.goal,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(
-        DateFormat.MMMd().add_Hm().format(entry.startedAt),
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-      trailing: IconButton(
-        tooltip: 'Delete session',
-        icon: const Icon(Icons.delete_outline, size: 18),
-        onPressed: () => _executor.deleteHistoryEntry(entry.id),
-      ),
-      onTap: () {
-        Navigator.of(context).pop();
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => SessionDetailScreen(entryId: entry.id),
-          ),
-        );
-      },
-    );
-  }
 
   Widget _serviceWarning(ThemeData theme) {
     return Padding(

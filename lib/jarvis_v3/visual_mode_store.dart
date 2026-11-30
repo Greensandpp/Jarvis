@@ -72,10 +72,11 @@ class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
     final revision = _revision;
     final p = await SharedPreferences.getInstance();
     if (revision != _revision) return;
-    final native = JarvisVisualMode.parseOrCore(
-        p.getString(JarvisVisualModeHostState.storageKey));
-    // No saved family yet means a fresh install: factory is the NEO Reactor.
-    _apply(native, p.getBool(neoKey) ?? true);
+    final saved = p.getString(JarvisVisualModeHostState.storageKey);
+    final native = JarvisVisualMode.parseOrCore(saved);
+    // Fresh install (no family and no native model ever saved): factory is the
+    // NEO Reactor. An owner who saved a native model keeps it (recovered 1.5.1).
+    _apply(native, p.getBool(neoKey) ?? saved == null);
   }
 
   /// Puts the singleton into a known state for widget tests.

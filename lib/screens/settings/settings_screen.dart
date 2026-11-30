@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../jarvis_v3/appearance_settings.dart';
+import '../../one/system_check.dart';
 
 import '../../services/personality_service.dart';
 import '../../services/ai_service.dart';
@@ -300,6 +300,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Permissions & Telemetry Inboxes',
                   color: const Color(0xFF38BDF8),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.health_and_safety_outlined),
+                  title: const Text('Smart System Check'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const SmartSystemCheckScreen(),
+                  )),
+                ),
                 _permissionsCard(),
                 const SizedBox(height: 22),
 
@@ -323,14 +330,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.palette_outlined,
                   title: 'Appearance & Visual Theme',
                   color: const Color(0xFFF472B6),
-                ),
-                ListTile(
-                  key: const ValueKey('settings-appearance-v3'),
-                  leading: const Icon(Icons.chat_bubble_outline),
-                  title: const Text('Chat interface, intro and animation presets'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const AppearanceSettingsScreen())),
                 ),
                 _appearanceCard(),
               ],

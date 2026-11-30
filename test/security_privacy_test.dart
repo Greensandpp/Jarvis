@@ -30,9 +30,10 @@ const auditedPermissions = {
   'android.permission.READ_EXTERNAL_STORAGE',
   'android.permission.WRITE_EXTERNAL_STORAGE',
   'android.permission.PACKAGE_USAGE_STATS',
-  // Local Intelligence (30 Nov 2026): approximate city for weather, news and
-  // local rates; asked on an explicit tap, manual city works without it.
+  // ONE 1.5.1 (recovered): Brief local market (approximate, foreground only)
+  // and the persisted opt-in metals review job (JobInfo.setPersisted).
   'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
 };
 
 const forbidden = {

@@ -1,3 +1,4 @@
+import '../one/brief_location.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -37,6 +38,7 @@ class JarvisV3Bindings {
     required this.aiErrorKind,
     required this.standbyMic,
     this.localAiReady,
+    this.cancelThinking,
   });
 
   factory JarvisV3Bindings.live({required ValueChanged<String> onCommand}) {
@@ -87,6 +89,7 @@ class JarvisV3Bindings {
           micTransitioning = false;
         }
       },
+      cancelThinking: j.abortTask,
       onCommand: (text) async { await live.stop(); onCommand(text); },
       aiVerified: () => local.ready || s.aiVerified,
       localAiReady: () => local.ready,
@@ -102,6 +105,7 @@ class JarvisV3Bindings {
   final double Function() soundLevel;
   final Future<void> Function() toggleMic;
   final ValueChanged<String> onCommand;
+  final Future<void> Function()? cancelThinking;
   final bool Function() aiVerified;
   final bool Function()? localAiReady;
   final String Function() aiErrorKind;
@@ -195,6 +199,9 @@ class JarvisV3HomeState extends State<JarvisV3Home>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refreshBriefLocation());
+    });
     _settings = widget.settings ?? ChatInterfaceSettings.instance;
     _modes = widget.modeStore ?? VisualModeStore.instance;
     final b = widget.bindings;
@@ -215,7 +222,6 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     activity.addListener(_onActivity);
     conversation.addListener(_onConversation);
     _settings.addListener(_onSettings);
-    _focus.addListener(_onFocus);
     _introRunning =
         widget.playIntro ??
         (_settings.introEnabled &&
@@ -228,6 +234,7 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     JarvisV3Home.replayIntro.addListener(_replayIntro);
     if (_introRunning) _beginIntro();
     autoHide.setActivity(activity.value);
+    didChangeMetrics();
     autoHide.reveal();
   }
 
@@ -285,14 +292,6 @@ class JarvisV3HomeState extends State<JarvisV3Home>
 
   bool _keyboardWasOpen = false;
 
-  void _onFocus() {
-    if (_focus.hasFocus) {
-      autoHide.hold(ChatHold.inputFocus);
-    } else {
-      autoHide.release(ChatHold.inputFocus);
-    }
-  }
-
   @override
   void didChangeMetrics() {
     // The keyboard is visible while the bottom view inset is non-zero.
@@ -345,7 +344,6 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     JarvisV3Home.replayIntro.removeListener(_replayIntro);
     _introGuard?.cancel();
     unawaited(_narrator?.cancel());
-    _focus.removeListener(_onFocus);
     activity.dispose();
     conversation.dispose();
     autoHide.dispose();
@@ -355,9 +353,21 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     super.dispose();
   }
 
+  Future<void> _refreshBriefLocation() async {
+    try {
+      await BriefLocationService.instance.refresh();
+    } catch (_) {
+      // The Daily Brief exposes the location status and manual controls.
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) unawaited(VoiceService.instance.stopEffect());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshBriefLocation());
+    } else {
+      unawaited(VoiceService.instance.stopEffect());
+    }
   }
 
   bool get _reduceMotion =>
@@ -409,7 +419,9 @@ class JarvisV3HomeState extends State<JarvisV3Home>
               bottom: _modes.useNeo ? MediaQuery.paddingOf(context).bottom + 62 : 0,
               child: KeyedSubtree(
                 key: ValueKey(_modes.useNeo ? 'neo' : mode.name),
-                child: _modes.useNeo ? const OneNeoRenderer() : _visual(mode),
+                child: _modes.useNeo
+                    ? OneNeoRenderer(activity: activity)
+                    : _visual(mode),
               ),
             ),
             // Soft vignette so the header and dock read cleanly over the scene.
@@ -482,6 +494,18 @@ class JarvisV3HomeState extends State<JarvisV3Home>
                         ),
                       ),
                     ),
+                  ),
+                  ValueListenableBuilder<AssistantActivity>(
+                    valueListenable: activity,
+                    builder: (context, a, _) =>
+                      b.cancelThinking != null &&
+                        (a == AssistantActivity.thinking || a == AssistantActivity.processing)
+                      ? TextButton.icon(
+                          onPressed: b.cancelThinking,
+                          icon: const Icon(Icons.close),
+                          label: const Text('Cancel thinking'),
+                        )
+                      : const SizedBox.shrink(),
                   ),
                   SafeArea(
                     top: false,
@@ -595,8 +619,8 @@ class JarvisV3HomeState extends State<JarvisV3Home>
           ),
           IconButton(
             key: const ValueKey('v3-settings'),
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined, color: NeonColors.gold),
+            tooltip: 'Customization Studio',
+            icon: const Icon(Icons.tune, color: NeonColors.gold),
             onPressed: widget.onOpenSettings,
           ),
         ],

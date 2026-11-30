@@ -16,7 +16,9 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <!-- RECEIVE_BOOT_COMPLETED is kept (normal install-time permission): the owner's
+         opt-in Gold & Silver review job is persisted (JobInfo.setPersisted), which
+         Android only allows with it. Recovered ONE 1.5.1 behaviour. -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
 
     <!-- Open user-facing apps by name without QUERY_ALL_PACKAGES. -->

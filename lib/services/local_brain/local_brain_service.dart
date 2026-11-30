@@ -34,6 +34,7 @@ class LocalBrainService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _inflight = Future.value();
   bool ready = false, busy = false, _foreground = true, _disposed = false;
   int _epoch = 0;
+  Object? _requestOwner;
   String status = 'Phone-local AI is not configured';
   static Future<Map<String, dynamic>> _nativeProfile() async =>
       await channel.invokeMapMethod<String, dynamic>('profile') ?? {};
@@ -138,17 +139,49 @@ class LocalBrainService extends ChangeNotifier with WidgetsBindingObserver {
     return (await replyAnswer(text, language)).display;
   }
 
-  Future<LocalAnswer> replyAnswer(String text, String language) async {
+  Future<LocalAnswer> replyAnswer(String text, String language) =>
+      _answer(text, language);
+
+  Future<String> replyForDebate(
+    String text,
+    String instruction,
+    Object owner,
+    bool Function() isCancelled,
+  ) async => (await _answer(
+    text,
+    'en-IN',
+    instruction: instruction,
+    owner: owner,
+    isCancelled: isCancelled,
+  )).display;
+
+  void cancelRequest(Object owner) {
+    if (identical(owner, _requestOwner)) cancel();
+  }
+
+  Future<LocalAnswer> _answer(
+    String text,
+    String language, {
+    String? instruction,
+    Object? owner,
+    bool Function()? isCancelled,
+  }) async {
     await initialize();
+    if (isCancelled?.call() == true) throw LocalBrainInterrupted();
     if (!ready || model == null) throw StateError('Phone-local model is not ready');
     if (!_foreground || busy) throw LocalBrainInterrupted();
-    final epoch = ++_epoch; busy = true; _changed();
+    final epoch = ++_epoch;
+    _requestOwner = owner;
+    busy = true;
+    _changed();
     final done = Completer<void>(); _inflight = done.future;
     try {
       final unsafe = unsafeProfile(await _profile(), (model!['bytes'] as num).toInt(), loaded: _engine != null);
       if (unsafe != null) { ready = false; status = unsafe; throw StateError(unsafe); }
       await _load(epoch);
-      final system = '${LocalAnswer.system(language)}\nRecent conversation (context only):\n${LocalAnswer.context(HybridConversationContext.instance.prompt)}';
+      final system = instruction == null
+          ? '${LocalAnswer.system(language)}\nRecent conversation (context only):\n${LocalAnswer.context(HybridConversationContext.instance.prompt)}'
+          : '${LocalAnswer.system(language)}\n$instruction';
       if (text.length > 600) throw StateError('Please shorten this local question to 600 characters');
       final input = text;
       final answer = await _collect(LocalAnswer.prompt(input, language), system, epoch);
@@ -163,7 +196,12 @@ class LocalBrainService extends ChangeNotifier with WidgetsBindingObserver {
       if (error is StateError) status = '${error.message}';
       await _release();
       rethrow;
-    } finally { busy = false; done.complete(); _changed(); }
+    } finally {
+      _requestOwner = null;
+      busy = false;
+      done.complete();
+      _changed();
+    }
   }
 
   Future<void> _load(int epoch) async {

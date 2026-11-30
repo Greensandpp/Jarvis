@@ -19,7 +19,7 @@ import 'neon_conversation.dart';
 import 'neon_dock.dart';
 import 'neon_theme.dart';
 import 'visual_mode_store.dart';
-import 'holographic_stage.dart';
+import 'intro_narrator.dart';
 import 'one_neo_renderer.dart';
 
 /// Everything the main screen reads from, or sends to, the real services.
@@ -169,6 +169,9 @@ class JarvisV3Home extends StatefulWidget {
 
   static bool _introPlayedThisLaunch = false;
 
+  /// Bumped by Appearance -> Replay intro; Home plays the intro again.
+  static final replayIntro = ValueNotifier<int>(0);
+
   @override
   State<JarvisV3Home> createState() => JarvisV3HomeState();
 }
@@ -183,8 +186,9 @@ class JarvisV3HomeState extends State<JarvisV3Home>
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
-  final _stageKey = GlobalKey<HolographicStageState>();
   late bool _introRunning;
+  IntroNarrator? _narrator;
+  Timer? _introGuard;
 
   @override
   void initState() {
@@ -219,26 +223,43 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     JarvisV3Home._introPlayedThisLaunch = true;
     if (!_settings.loaded) _settings.load();
     conversation.load();
-    _modes.addListener(_onModelChanged);
     _modes.ensureLoaded();
-    if (_modes.useNeo || _modes.value != JarvisVisualMode.core) _introRunning = false;
-    // The only intro driver was the 3D armoured full-body robot and serpent
-    // stage, which the owner removed (30 Nov 2026). The original Command
-    // Center cinematic intro is not ported yet, so no intro plays rather than
-    // the excluded one. Tests may still force it with [JarvisV3Home.playIntro].
-    if (widget.playIntro != true) _introRunning = false;
+    JarvisV3Home.replayIntro.addListener(_replayIntro);
+    if (_introRunning) _beginIntro();
     autoHide.setActivity(activity.value);
     autoHide.reveal();
   }
 
   void _onActivity() => autoHide.setActivity(activity.value);
 
-  void _onModelChanged() {
-    if (_introRunning && (_modes.useNeo || _modes.value != JarvisVisualMode.core)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _introRunning) skipIntro();
-      });
-    }
+  // The original cinematic intro (Command Center Intro sequencer, 1.0.41
+  // script) runs in the embedded renderer over every model; this host speaks
+  // its lines in one native queue.
+  void _beginIntro() {
+    _narrator?.cancel();
+    _narrator = IntroNarrator(
+        language: IntroNarrator.languageFor(SettingsService.instance.replyLanguage));
+    _introGuard?.cancel();
+    // Never hold the owner on a renderer that stalls without reporting.
+    _introGuard = Timer(const Duration(seconds: 40), skipIntro);
+  }
+
+  void _replayIntro() {
+    if (!mounted) return;
+    _beginIntro();
+    setState(() => _introRunning = true);
+  }
+
+  void _onIntroLine(String field) {
+    if (_settings.introSound) _narrator?.line(field);
+  }
+
+  /// Natural end lets the welcome line finish; a skip before it stops speech.
+  void _onIntroDone() {
+    final n = _narrator;
+    if (n != null && !n.welcomed) unawaited(n.cancel());
+    _introGuard?.cancel();
+    if (mounted && _introRunning) setState(() => _introRunning = false);
   }
 
   int _seen = 0;
@@ -308,9 +329,8 @@ class JarvisV3HomeState extends State<JarvisV3Home>
 
   void skipIntro() {
     unawaited(VoiceService.instance.stopEffect());
-    for (final k in [_stageKey]) {
-      k.currentState?.skipIntro();
-    }
+    unawaited(_narrator?.cancel());
+    _introGuard?.cancel();
     if (mounted) setState(() => _introRunning = false);
   }
 
@@ -321,7 +341,9 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     activity.removeListener(_onActivity);
     conversation.removeListener(_onConversation);
     _settings.removeListener(_onSettings);
-    _modes.removeListener(_onModelChanged);
+    JarvisV3Home.replayIntro.removeListener(_replayIntro);
+    _introGuard?.cancel();
+    unawaited(_narrator?.cancel());
     _focus.removeListener(_onFocus);
     activity.dispose();
     conversation.dispose();
@@ -474,16 +496,18 @@ class JarvisV3HomeState extends State<JarvisV3Home>
                 ],
               ),
             ),
+            // Full-screen original intro above header and dock; its own
+            // original Skip control is the only Skip.
             if (_introRunning)
-              Positioned(
-                right: 8,
-                top: 60 + MediaQuery.paddingOf(context).top,
-                child: TextButton(
-                  key: const ValueKey('v3-skip-intro'),
-                  onPressed: skipIntro,
-                  child: const Text(
-                    'Skip intro',
-                    style: TextStyle(color: NeonColors.gold),
+              Positioned.fill(
+                child: ColoredBox(
+                  key: const ValueKey('v3-intro'),
+                  color: Colors.black,
+                  child: OneNeoRenderer(
+                    intro: IntroNarrator.languageFor(SettingsService.instance.replyLanguage),
+                    introSound: _settings.introSound,
+                    onIntroLine: _onIntroLine,
+                    onIntroDone: _onIntroDone,
                   ),
                 ),
               ),

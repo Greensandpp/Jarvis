@@ -18,7 +18,9 @@ class ChatInterfaceSettings extends ChangeNotifier {
   static const _kShowSpeaking = 'v3_chat_show_while_speaking';
   static const _kSave = 'v3_chat_save_history';
   static const _kIntro = 'v3_intro_enabled';
-  static const _kIntroSound = 'v3_intro_sound';
+  // v2 key: owner decision (30 Nov 2026) is voice and boot sound ON by
+  // default; the old key was saved as false by every settings save.
+  static const _kIntroSound = 'v3_intro_voice_sound_v2';
   static const _kReduce = 'v3_reduce_motion';
 
   static const qualities = ['ultra', 'high', 'balanced', 'battery'];
@@ -31,7 +33,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
   bool showWhileSpeaking = true;
   bool saveHistory = true;
   bool introEnabled = true;
-  bool introSound = false;
+  bool introSound = true;
   bool reduceMotion = false;
   bool _loaded = false;
   bool get loaded => _loaded;
@@ -51,7 +53,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
     showWhileSpeaking = p.getBool(_kShowSpeaking) ?? true;
     saveHistory = p.getBool(_kSave) ?? true;
     introEnabled = p.getBool(_kIntro) ?? true;
-    introSound = p.getBool(_kIntroSound) ?? false;
+    introSound = p.getBool(_kIntroSound) ?? true;
     reduceMotion = p.getBool(_kReduce) ?? false;
     _loaded = true;
     notifyListeners();
@@ -108,7 +110,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
     showWhileSpeaking = true;
     saveHistory = true;
     introEnabled = true;
-    introSound = false;
+    introSound = true;
     reduceMotion = false;
     _loaded = true;
   }

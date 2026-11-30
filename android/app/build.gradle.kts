@@ -29,6 +29,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Package only the ABIs Flutter was asked for (e.g. --target-platform
+        // android-arm64 -> arm64-v8a). Without this, plugin stubs for other
+        // ABIs ship in an app whose Flutter engine they cannot load.
+        val abiFor = mapOf("android-arm64" to "arm64-v8a", "android-arm" to "armeabi-v7a",
+            "android-x64" to "x86_64")
+        val requested = (project.findProperty("target-platform") as String?)
+            ?.split(',')?.mapNotNull { abiFor[it.trim()] }.orEmpty()
+        if (requested.isNotEmpty()) ndk { abiFilters += requested }
     }
 
     // One codebase, two separately installable apps (distinct application IDs,

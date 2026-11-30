@@ -7,6 +7,7 @@ import 'chat_interface_settings.dart';
 import 'neon_theme.dart';
 import 'reference_avatar_stage.dart';
 import 'hologram_theme_store.dart';
+import 'jarvis_v3_home.dart';
 import 'visual_mode_store.dart';
 
 /// Model selection changes the actual renderer; themes stay in Appearance.
@@ -199,10 +200,20 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
             ),
             SwitchListTile(
               key: const ValueKey('set-intro-sound'),
-              title: const Text('Intro sound'),
-              subtitle: const Text('Optional local energy tone. No assistant greeting.'),
+              title: const Text('Intro voice and boot sound'),
+              subtitle: const Text('Spoken welcome in your reply language and the original stage sounds. Off = captions only.'),
               value: s.introSound,
               onChanged: s.introEnabled ? (v) => s.update(introSound: v) : null,
+            ),
+            ListTile(
+              key: const ValueKey('set-replay-intro'),
+              leading: const Icon(Icons.replay),
+              title: const Text('Replay intro'),
+              subtitle: const Text('Returns to Home and plays the original intro now'),
+              onTap: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                JarvisV3Home.replayIntro.value++;
+              },
             ),
             SwitchListTile(
               key: const ValueKey('set-reduce-motion'),

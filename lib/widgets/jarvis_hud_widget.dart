@@ -31,7 +31,15 @@ import 'brain_dump_dialog.dart';
 ///   * Orbiting quantum data nodes and floating photon spark particles.
 ///   * Organic spatial floating & pacing, plus full interactive touch drag anywhere on screen.
 class JarvisHudWidget extends StatefulWidget {
-  const JarvisHudWidget({super.key});
+  const JarvisHudWidget({super.key, this.sphere, this.lockGold = false});
+
+  /// true: always the living energy sphere; false: always the hologram suit;
+  /// null: follow the JARVIS screen style setting (original behaviour).
+  final bool? sphere;
+
+  /// Hold the original gold palette (Golden Energy Core) instead of the
+  /// cyan / purple / gold state morph (Multicolour Energy Core).
+  final bool lockGold;
 
   @override
   State<JarvisHudWidget> createState() => _JarvisHudWidgetState();
@@ -93,7 +101,7 @@ class _JarvisHudWidgetState extends State<JarvisHudWidget>
     _colorController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
-      value: _jarvis.phase == JarvisPhase.speaking ? 1.0 : 0.0,
+      value: widget.lockGold || _jarvis.phase == JarvisPhase.speaking ? 1.0 : 0.0,
     );
 
     // Sonic ripple expanding from mid-screen tap location
@@ -150,7 +158,9 @@ class _JarvisHudWidgetState extends State<JarvisHudWidget>
     final phase = _jarvis.phase;
 
     // Smoothly morph color based on current state
-    if (phase == JarvisPhase.speaking) {
+    if (widget.lockGold) {
+      _colorController.value = 1.0;
+    } else if (phase == JarvisPhase.speaking) {
       _colorController.animateTo(
         1.0,
         duration: const Duration(milliseconds: 350),
@@ -350,8 +360,10 @@ class _JarvisHudWidgetState extends State<JarvisHudWidget>
                                     progress: _rippleController.value,
                                     color: themeColor,
                                   ),
-                                  child: SettingsService.instance.jarvisScreenStyle ==
-                                          JarvisScreenStyle.jarvis
+                                  child: (widget.sphere == null
+                                          ? SettingsService.instance.jarvisScreenStyle ==
+                                              JarvisScreenStyle.jarvis
+                                          : !widget.sphere!)
                                       ? _buildHologramSuitStage(
                                           arenaWidth: arenaWidth,
                                           arenaHeight: arenaHeight,

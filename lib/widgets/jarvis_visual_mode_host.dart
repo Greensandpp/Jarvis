@@ -18,12 +18,18 @@ import 'agent_office_view.dart';
 import 'aira/aira_models.dart';
 import 'aira/aira_view.dart';
 import 'jarvis_hud_widget.dart';
+import '../jarvis_v3/assistant_activity.dart';
+import '../jarvis_v3/reference_avatar_stage.dart';
 import 'jarvis_local_visuals.dart';
 
 /// Visual preference only: every mode shares the one native JARVIS brain,
 /// chat history, tool router, permissions, microphone and task executor.
 enum JarvisVisualMode {
   core('JARVIS Core', 'JARVIS', Icons.blur_circular),
+  // Original models restored as distinct choices (owner references 30 Nov 2026):
+  goldenCore('Golden Energy Core', 'Golden', Icons.wb_sunny_outlined),
+  multicolourCore('Multicolour Energy Core', 'Multicolour', Icons.blur_on),
+  goldenHumanoid('Golden Humanoid Hologram', 'Humanoid', Icons.person_outline),
   aira('AIRA', 'AIRA', Icons.auto_awesome),
   office('Agent Office', 'Office', Icons.groups_2_outlined),
   apex('APEX', 'APEX', Icons.change_history),
@@ -56,6 +62,28 @@ enum JarvisVisualMode {
 
   static JarvisVisualMode parseOrCore(String? name) =>
       tryParse(name) ?? JarvisVisualMode.core;
+}
+
+/// The shared JARVIS phase as an [AssistantActivity] for the Golden Humanoid.
+class _PhaseActivity extends ValueNotifier<AssistantActivity> {
+  _PhaseActivity(this._source, this._read) : super(AssistantActivity.idle) {
+    _source.addListener(_sync);
+    _sync();
+  }
+  final Listenable _source;
+  final JarvisPhase Function() _read;
+  void _sync() => value = switch (_read()) {
+        JarvisPhase.idle => AssistantActivity.idle,
+        JarvisPhase.listening => AssistantActivity.listening,
+        JarvisPhase.thinking => AssistantActivity.thinking,
+        JarvisPhase.executing => AssistantActivity.executing,
+        JarvisPhase.speaking => AssistantActivity.speaking,
+      };
+  @override
+  void dispose() {
+    _source.removeListener(_sync);
+    super.dispose();
+  }
 }
 
 /// Maps the shared JARVIS phase to an AIRA visual state. "Completed" is a
@@ -158,6 +186,7 @@ class JarvisVisualModeHostState extends State<JarvisVisualModeHost> {
   late final JarvisPhase Function() _phase;
   late final double Function() _sound;
   late final AiraPhaseBinding _aira;
+  late final _PhaseActivity _phaseActivity;
   late final LiveVoiceController _live;
   late final bool _ownsLive;
 
@@ -185,6 +214,7 @@ class JarvisVisualModeHostState extends State<JarvisVisualModeHost> {
     _sound = widget.soundReader ??
         () => _live.active ? _live.level : JarvisService.instance.soundLevel.clamp(0.0, 1.0);
     _aira = AiraPhaseBinding(_phaseSource, _phase);
+    _phaseActivity = _PhaseActivity(_phaseSource, _phase);
     _live.load();
     _restore();
     visualBus.addListener(_onVisualRequest);
@@ -227,6 +257,7 @@ class JarvisVisualModeHostState extends State<JarvisVisualModeHost> {
     visualBus.removeListener(_onVisualRequest);
     command.dispose();
     _aira.dispose();
+    _phaseActivity.dispose();
     if (_ownsLive) _live.dispose();
     super.dispose();
   }
@@ -239,6 +270,12 @@ class JarvisVisualModeHostState extends State<JarvisVisualModeHost> {
 
   Widget _body() => switch (mode) {
         JarvisVisualMode.core => widget.coreBuilder?.call(context) ?? const JarvisHudWidget(),
+        JarvisVisualMode.goldenCore => const JarvisHudWidget(sphere: true, lockGold: true),
+        JarvisVisualMode.multicolourCore => const JarvisHudWidget(sphere: true),
+        JarvisVisualMode.goldenHumanoid => ReferenceAvatarStage(
+            reference: AvatarReference.jarvis,
+            activity: _phaseActivity,
+            soundLevel: _sound),
         JarvisVisualMode.aira => AiraModeView(liveState: _aira, soundLevel: _sound),
         JarvisVisualMode.office => AgentOfficeView(
             controller: widget.office ?? AgentOfficeController.instance,

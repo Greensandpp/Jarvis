@@ -12,7 +12,7 @@ class VisualRequest {
 final ValueNotifier<VisualRequest?> visualBus = ValueNotifier<VisualRequest?>(null);
 
 // AIRA and Serpent are excluded by owner decision (30 Nov 2026).
-const visualModes = ['core', 'office', 'apex', 'mira'];
+const visualModes = ['core', 'goldenCore', 'multicolourCore', 'goldenHumanoid', 'office', 'apex', 'mira'];
 
 Future<void> requestVisual({String? mode, String? airaModel}) async {
   // An excluded or unknown mode is never persisted or broadcast.

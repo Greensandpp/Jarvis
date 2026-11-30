@@ -10,6 +10,8 @@ import 'package:private_agent/widgets/aira/aira_models.dart';
 import 'package:private_agent/widgets/aira/aira_view.dart';
 import 'package:private_agent/widgets/jarvis_local_visuals.dart';
 import 'package:private_agent/widgets/jarvis_visual_mode_host.dart';
+import 'package:private_agent/widgets/jarvis_hud_widget.dart';
+import 'package:private_agent/jarvis_v3/reference_avatar_stage.dart';
 
 class _Phase extends ChangeNotifier {
   JarvisPhase value = JarvisPhase.idle;
@@ -64,8 +66,10 @@ void main() {
     final h = _Harness();
     await tester.pumpWidget(h.build());
     await _settle(tester);
-    expect(JarvisVisualMode.selectable.map((m) => m.label),
-        ['JARVIS Core', 'Agent Office', 'APEX', 'MIRA']);
+    expect(JarvisVisualMode.selectable.map((m) => m.label), [
+      'JARVIS Core', 'Golden Energy Core', 'Multicolour Energy Core', 'Golden Humanoid Hologram',
+      'Agent Office', 'APEX', 'MIRA',
+    ]);
     for (final m in JarvisVisualMode.selectable) {
       expect(find.byKey(ValueKey('mode-${m.name}')), findsOneWidget);
     }
@@ -115,6 +119,28 @@ void main() {
     await tester.pumpWidget(_Harness().build());
     await _settle(tester);
     expect(find.byKey(const ValueKey('core-hud')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('restored originals are distinct selectable models that persist', (tester) async {
+    tester.view.physicalSize = const Size(1236, 2745);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_Harness().build());
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('mode-goldenHumanoid')));
+    await _settle(tester);
+    expect(find.byType(ReferenceAvatarStage), findsOneWidget, reason: 'the original diagnostics bust');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('jarvis_visual_mode_v1'), 'goldenHumanoid');
+    for (final m in [JarvisVisualMode.goldenCore, JarvisVisualMode.multicolourCore]) {
+      await tester.tap(find.byKey(ValueKey('mode-${m.name}')));
+      await _settle(tester);
+      final hud = tester.widget<JarvisHudWidget>(find.byType(JarvisHudWidget));
+      expect(hud.sphere, isTrue, reason: m.name);
+      expect(hud.lockGold, m == JarvisVisualMode.goldenCore, reason: m.name);
+      expect(prefs.getString('jarvis_visual_mode_v1'), m.name);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

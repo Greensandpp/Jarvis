@@ -1,3 +1,4 @@
+import '../widgets/jarvis_visual_mode_host.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -46,14 +47,21 @@ class LocalIntents {
 
     // Visual switching: "switch to apex", "mira mode", "APEX-ku maathu", "show office".
     // AIRA and Serpent are excluded by owner decision and are not recognised.
-    final vm = RegExp(r'\b(core|jarvis core|arc|office|agent office|apex|mira)\b').firstMatch(t);
+    final vm = RegExp(r'\b(golden core|gold core|golden energy core|multicolou?r core|multicolou?r orb|golden humanoid|humanoid|core|jarvis core|arc|office|agent office|apex|mira)\b').firstMatch(t);
     final switchVerb = RegExp(r'\b(switch|change|show|open|mode|maathu|maathu|maattu|மாற்று|காட்டு|style|visual|look)\b').hasMatch(t) ||
         t.split(RegExp(r'\s+')).length <= 3;
     if (vm != null && switchVerb && !t.contains('?') && !t.startsWith('what')) {
       var mode = vm.group(1)!;
-      mode = switch (mode) { 'jarvis core' || 'arc' => 'core', 'agent office' => 'office', _ => mode };
+      mode = switch (mode) {
+        'jarvis core' || 'arc' => 'core',
+        'golden core' || 'gold core' || 'golden energy core' => 'goldenCore',
+        'multicolor core' || 'multicolour core' || 'multicolor orb' || 'multicolour orb' => 'multicolourCore',
+        'golden humanoid' || 'humanoid' => 'goldenHumanoid',
+        'agent office' => 'office',
+        _ => mode,
+      };
       await requestVisual(mode: mode);
-      final name = mode.toUpperCase();
+      final name = JarvisVisualMode.values.firstWhere((m) => m.name == mode).label.toUpperCase();
       return _t(lang, 'Switched to $name.', '$name காட்சிக்கு மாற்றினேன்.', '$name-ku maathiten.');
     }
 

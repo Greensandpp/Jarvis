@@ -21,6 +21,7 @@ import 'neon_theme.dart';
 import 'visual_mode_store.dart';
 import 'intro_narrator.dart';
 import 'one_neo_renderer.dart';
+import 'reference_avatar_stage.dart';
 
 /// Everything the main screen reads from, or sends to, the real services.
 /// Tests pass doubles; production uses [JarvisV3Bindings.live].
@@ -374,6 +375,13 @@ class JarvisV3HomeState extends State<JarvisV3Home>
       // The original HUD has no reduced-motion switch of its own; stopping
       // its tickers honours the owner's Reduce Motion setting.
       TickerMode(enabled: !_reduceMotion, child: const JarvisHudWidget()),
+    JarvisVisualMode.goldenCore => TickerMode(enabled: !_reduceMotion,
+        child: const JarvisHudWidget(sphere: true, lockGold: true)),
+    JarvisVisualMode.multicolourCore => TickerMode(enabled: !_reduceMotion,
+        child: const JarvisHudWidget(sphere: true)),
+    JarvisVisualMode.goldenHumanoid => ReferenceAvatarStage(
+        reference: AvatarReference.jarvis, activity: activity,
+        soundLevel: widget.bindings.soundLevel, reduceMotion: _reduceMotion),
     JarvisVisualMode.office => AgentOfficeView(
       controller: AgentOfficeController.instance,
       localTask: () {

@@ -174,6 +174,11 @@ void main() {
       expect(await LocalIntents.handle('serpent mode', ReplyLanguage.english), isNot(contains('SERPENT')));
       expect(p.getString('jarvis_visual_mode_v1'), 'mira');
       expect(p.getString('aira_model_v1'), isNull);
+      expect(await LocalIntents.handle('switch to golden core', ReplyLanguage.english), contains('GOLDEN ENERGY CORE'));
+      expect(p.getString('jarvis_visual_mode_v1'), 'goldenCore');
+      expect(await LocalIntents.handle('show golden humanoid', ReplyLanguage.english), contains('GOLDEN HUMANOID'));
+      expect(await LocalIntents.handle('multicolour orb mode', ReplyLanguage.english), contains('MULTICOLOUR'));
+      expect(p.getString('jarvis_visual_mode_v1'), 'multicolourCore');
       expect(await LocalIntents.handle('apex mode', ReplyLanguage.english), contains('APEX'));
       expect(await LocalIntents.handle('tamil la pesu', ReplyLanguage.tanglish), contains('தமிழில்'));
       expect(SettingsService.instance.replyLanguage, 'tamil');

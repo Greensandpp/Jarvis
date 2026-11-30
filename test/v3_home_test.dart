@@ -132,10 +132,11 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     expect(conversationOpacity(tester), 1, reason: 'kept during speech');
     fake.idle();
-    await tester.pump(const Duration(seconds: 7));
+    // ONE 1.5.1 default: 3 s idle countdown.
+    await tester.pump(const Duration(seconds: 2));
     expect(conversationOpacity(tester), 1, reason: 'countdown starts after speaking ends');
     await tester.pump(const Duration(seconds: 2));
-    expect(conversationOpacity(tester), 0, reason: 'hidden after 8 s idle');
+    expect(conversationOpacity(tester), 0, reason: 'hidden after 3 s idle');
     // History remains available through its explicit title control.
     expect(find.text('It is ten thirty.'), findsOneWidget);
     tester.state<JarvisV3HomeState>(find.byType(JarvisV3Home)).autoHide.reveal();
@@ -145,11 +146,19 @@ void main() {
     expect(find.byKey(const ValueKey('v3-dock')), findsOneWidget);
   });
 
-  testWidgets('input focus pauses auto-hide', (tester) async {
+  // ONE 1.5.1 holds the conversation while the keyboard is open (bottom inset),
+  // not on focus alone, and releases it when the keyboard closes.
+  testWidgets('an open keyboard pauses auto-hide', (tester) async {
     await pumpHome(tester);
     await tester.tap(find.byKey(const ValueKey('v3-dock-input')));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    tester.state<JarvisV3HomeState>(find.byType(JarvisV3Home)).didChangeMetrics();
     await tester.pump(const Duration(seconds: 20));
     expect(conversationOpacity(tester), 1);
+    tester.view.resetViewInsets();
+    tester.state<JarvisV3HomeState>(find.byType(JarvisV3Home)).didChangeMetrics();
+    await tester.pump(const Duration(seconds: 4));
+    expect(conversationOpacity(tester), 0);
   });
 
   testWidgets('an error stays visible until dismissed', (tester) async {
@@ -226,13 +235,14 @@ void main() {
     await pumpHome(tester);
     await tester.runAsync(() => requestVisual(mode: 'apex'));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('v3-real-3d')), findsOneWidget);
+    // Since 4a08f19 each mode mounts its own native visual (no shared wrapper key).
+    expect(find.text('APEX • REACTOR'), findsOneWidget);
     final p = await SharedPreferences.getInstance();
     expect(p.getString('jarvis_visual_mode_v1'), 'apex');
     expect(HologramThemeStore.instance.value, 'apex');
     await tester.runAsync(() => requestVisual(mode: 'core'));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('v3-real-3d')), findsOneWidget);
+    expect(find.byType(HolographicStage), findsOneWidget);
   });
 
   testWidgets('dock text field stays transparent under the real app theme (light and dark)', (tester) async {

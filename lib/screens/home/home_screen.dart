@@ -29,6 +29,7 @@ import '../settings/settings_screen.dart';
 import '../command_menu.dart';
 import '../brain/one_read_only_workspace.dart';
 import '../local_intel/local_intel_screen.dart';
+import '../architecture_demo/architecture_demo_screen.dart';
 import '../../services/local_intel/brief_schedule.dart';
 
 /// Main screen: live task transcript, task input with voice, overlay toggle.
@@ -410,6 +411,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const OneReadOnlyWorkspace()));
+              },
+            ),
+            ListTile(
+              key: const ValueKey('drawer-architecture-demo'),
+              leading: const Icon(Icons.account_tree_outlined),
+              title: const Text('How JARVIS thinks'),
+              subtitle: const Text('Animated agent architecture demo · illustrative'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const ArchitectureDemoScreen()));
               },
             ),
             ListTile(

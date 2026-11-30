@@ -2,7 +2,7 @@
  "schema": "gs.one.native.assets.v1",
  "ready": true,
  "source": "Greensandpp/GreenSoil-Command-Center",
- "sourceCommit": "479d65f5448ef03216251333668e09ce955ea62f",
+ "sourceCommit": "6d441517b51b949f50e3db702981ce0a25cb007a",
  "buildCommand": "npx vite build -c vite.native.config.ts",
  "factoryCore": "hero-reactor",
  "models": 42,
@@ -10,6 +10,10 @@
   "visual",
   "command",
   "intro"
+ ],
+ "studios": [
+  "CoreStudio",
+  "AnimationLab"
  ],
  "introScript": "GreenSoil Command Center 1.0.41 (versionCode 141)",
  "files": {
@@ -21,8 +25,8 @@
   "assets/exo-2-latin-700-normal-OoACPC18.woff2": "96c87b1597aed754e0ad45970883774e851a390788e7fba7b3f49f8d1f6e5a6b",
   "assets/exo-2-latin-900-normal-BALHZQlO.woff": "a80a3b85ee511fdb31a3e38fca785f08e0d2f2506ab4b20ad199021cf69b5b58",
   "assets/exo-2-latin-900-normal-Bxo6NnJ-.woff2": "5fc50d53efbd7434ee4b94f93314bb36722afc51912c38ad1d4e6b04a5696cae",
-  "assets/native-C8170HP-.js": "8fdebd529e20bcedb4ac0ddb0df99de65de6ff8a11cc263218b5a7803a1ea763",
-  "assets/native-CnIdR6jc.css": "d9bcbc77938fc45c97c3c60a6c0216a80418834e7ee7ea32f7cd89697f93ac68",
+  "assets/native-BGl6iJ7x.css": "b1a330050d9bc096c6397ba0e5efce458afdc01837d7d7a3f7705a4395f86204",
+  "assets/native-oSz4WQ_y.js": "5fe2f8bc07330e722461263ae192eea5cb4bf5b15454701e1feaeb2756d99f0e",
   "assets/orbitron-latin-500-normal-BCCupJ8c.woff": "4f1f90caf378bef2463fe2eb62dba99dd91b10f21b214da1b24e5088e0d07120",
   "assets/orbitron-latin-500-normal-DQ2gt4P1.woff2": "c13360768270c65d6c97701b100a88993885671dfdfd2a400aa58ea0195381ea",
   "assets/orbitron-latin-700-normal-4jsRXGGJ.woff2": "ee6acc5ad5349018f9ca71fab8118144160e110838931874150a1ac3f97db38d",
@@ -37,7 +41,7 @@
   "assets/rajdhani-latin-600-normal-Dx02qI2_.woff": "9d9d900358819a2a710085a5630d9024a139ea57e9316499d6d9eb3281674f3a",
   "assets/rajdhani-latin-700-normal-BPDUZo87.woff2": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
   "assets/rajdhani-latin-700-normal-e0Uj8ZlN.woff": "e4e5272051a3882943fa3bdf5cda8eca8c1853ac66c1572eb90fda8608d9bd31",
-  "assets/web-DOJw3Jab.js": "268d5335ee55040c4438a24877185d754c2a474c676fe95c063c446d2d930e71",
-  "native.html": "2a9a16786c2390804ec930d824692cd7c7d87dd653be0761390aa338cff5c5e0"
+  "assets/web-UTvN689g.js": "be8e99f73d24a2b370ee3e86113832b17dce392d5431da040d00c34f734eea7c",
+  "native.html": "acf68d4170c61313b31a76dbe08bba843cde02e8c440a049b761feb9d28ea906"
  }
 }

@@ -1,0 +1,37 @@
+{
+  "schema": "gs.one.native.assets.v1",
+  "ready": true,
+  "web_commit": "3fe8e5b295276b0c20387c31bdeb5b9685a7c9ac",
+  "files": {
+    "native.html": "6d315fad75886c42d8f0c484a2ba90773121771b126e7a33c95f8f0e7f4df343",
+    "assets/audiowide-latin-400-normal-6GFCX7ni.woff2": "e21fd195dd9dcdafc5a0f162a8fc252703f3683179861afb057cd58f9d27dbe5",
+    "assets/audiowide-latin-400-normal-D6mHIfnv.woff": "eea4fbef723737d9c9f02ac1dadb23a81950e70a58b035c8e5d1842dfb02d7ec",
+    "assets/exo-2-latin-500-normal-DseOpgOL.woff": "2f159c3e91c15c47cd02621a3969b9133530fc8a070af943bdd7ef4251926b33",
+    "assets/exo-2-latin-500-normal-z_O1F9ci.woff2": "78b3f89f94236f0298cbb49ef6839627430f3aac63a00c75f468a60477742e03",
+    "assets/exo-2-latin-700-normal-CMe4g2cX.woff": "306368c797dd0a3f6b251918422c13e5a508c03766fa842cd662244bad5fda6e",
+    "assets/exo-2-latin-700-normal-OoACPC18.woff2": "96c87b1597aed754e0ad45970883774e851a390788e7fba7b3f49f8d1f6e5a6b",
+    "assets/exo-2-latin-900-normal-BALHZQlO.woff": "a80a3b85ee511fdb31a3e38fca785f08e0d2f2506ab4b20ad199021cf69b5b58",
+    "assets/exo-2-latin-900-normal-Bxo6NnJ-.woff2": "5fc50d53efbd7434ee4b94f93314bb36722afc51912c38ad1d4e6b04a5696cae",
+    "assets/native-C_ke3ll9.css": "463c5b873ec8e12ab0e25e7ec29cb4b4d06ea3314ed9ab99821c7be738053ea6",
+    "assets/native-Dh6qLTgD.js": "34eb80fd405b3b6e3685a909e4ece8e9770e21f97a806f2fde108fa20f506a27",
+    "assets/orbitron-latin-500-normal-BCCupJ8c.woff": "4f1f90caf378bef2463fe2eb62dba99dd91b10f21b214da1b24e5088e0d07120",
+    "assets/orbitron-latin-500-normal-DQ2gt4P1.woff2": "c13360768270c65d6c97701b100a88993885671dfdfd2a400aa58ea0195381ea",
+    "assets/orbitron-latin-700-normal-4jsRXGGJ.woff2": "ee6acc5ad5349018f9ca71fab8118144160e110838931874150a1ac3f97db38d",
+    "assets/orbitron-latin-700-normal-DmYOh-W9.woff": "f01cf5cf431e6d9dd10db7291bc2284eb123984e74785a05ef4e034aee82c558",
+    "assets/orbitron-latin-800-normal-CQafOXEd.woff2": "e2591ec1ac280053b8dc647b0a7d074578a2769a96ff454fb28e4c63257436cc",
+    "assets/orbitron-latin-800-normal-P4cBi4I7.woff": "84672b2a73181467809b73f29c81d73d82f3d59b2c68bc2bb3a69e9567af5a61",
+    "assets/orbitron-latin-900-normal-BbJatbhp.woff": "d85a2d2e0c8eb3badf419f27b29e8ac8517d84999bcecd609774a421de26b938",
+    "assets/orbitron-latin-900-normal-DrIi7unX.woff2": "ce87e6a1b1955bbc7b1d2d1c30fb5b53af5e34edb5b93a33e28068054892ef74",
+    "assets/rajdhani-latin-500-normal-ByNUCHrt.woff2": "23afdb9b5b89b878fab04d80cc30bf41bb4f3f7e8be88e5f16a7cc7671cdb2dc",
+    "assets/rajdhani-latin-500-normal-DfvNI-Td.woff": "74c304eefe9b39d76d634d479f20a7332efddd120fb76ab92bbefe9eb4728625",
+    "assets/rajdhani-latin-600-normal-CXCVEoA9.woff2": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601",
+    "assets/rajdhani-latin-600-normal-Dx02qI2_.woff": "9d9d900358819a2a710085a5630d9024a139ea57e9316499d6d9eb3281674f3a",
+    "assets/rajdhani-latin-700-normal-BPDUZo87.woff2": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
+    "assets/rajdhani-latin-700-normal-e0Uj8ZlN.woff": "e4e5272051a3882943fa3bdf5cda8eca8c1853ac66c1572eb90fda8608d9bd31",
+    "assets/web-BUeRqu5S.js": "9999a0263a2b62ae971167f3705eb3e1a2331cda0c1d782dfb36d5efd6014af4"
+  },
+  "integration_source_sha256": {
+    "src/components/NativeEmbeddedView.tsx": "d1bceb8b86d5a8d0684aed473e89b7144f7a0197a7d4ae85736aab8faf0a929d"
+  },
+  "qa_variant": "qa/one-new-features-20261129"
+}

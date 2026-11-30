@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../one/todays_news.dart';
 
 import 'chat_interface_settings.dart';
 import 'conversation_store.dart';
@@ -35,6 +38,9 @@ class NeonMessageBubble extends StatelessWidget {
     final textColor = _user ? NeonColors.userText : NeonColors.jarvisText;
     final glow = settings.glow;
     final maxW = MediaQuery.sizeOf(context).width * 0.78;
+    final lines = text.split('\n');
+    final links = _user ? const <Uri>[] : lines.map(Uri.tryParse).whereType<Uri>().where(isNewsSource).toList();
+    final message = links.isEmpty ? text : lines.where((line) => !links.any((link) => link.toString() == line)).join('\n');
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxW),
       child: Container(
@@ -53,8 +59,9 @@ class NeonMessageBubble extends StatelessWidget {
               BoxShadow(color: accent.withValues(alpha: 0.35 * glow), blurRadius: 14 * glow + 2),
           ],
         ),
-        child: Text(
-          text,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          message,
           key: ValueKey(_user ? 'bubble-user' : 'bubble-jarvis'),
           softWrap: true,
           style: TextStyle(
@@ -65,6 +72,18 @@ class NeonMessageBubble extends StatelessWidget {
             shadows: [Shadow(color: accent.withValues(alpha: 0.35 * glow), blurRadius: 6)],
           ),
         ),
+        for (var i = 0; i < links.length; i++)
+          TextButton.icon(
+            onPressed: () async {
+              final opened = await launchUrl(links[i], mode: LaunchMode.externalApplication);
+              if (!opened && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the source.')));
+              }
+            },
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: Text('Source ${i + 1}'),
+          ),
+        ]),
       ),
     );
     final icon = Container(

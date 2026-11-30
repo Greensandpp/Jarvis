@@ -1,3 +1,4 @@
+import '../one/metals_brief_screen.dart';
 import 'calendar_reminder_service.dart';
 import 'jarvis_tools_service.dart';
 import 'system_control_service.dart';
@@ -42,11 +43,13 @@ class RoutineAutomationService {
     if (battLevel >= 0) {
       buffer.write('Your device is at $battLevel% battery. ');
     }
-    if (weatherText.isNotEmpty && !weatherText.contains('Unable to retrieve')) {
+    if (weatherText.isNotEmpty && !weatherText.contains('Unable to retrieve') && !weatherText.startsWith('Set a Daily Brief city') && !weatherText.startsWith('Privacy Lock')) {
       buffer.write('Outside conditions: $weatherText. ');
     }
     buffer.write('$calBriefing ');
     buffer.write('$todoBriefing ');
+    buffer.write(await MetalsBriefStore.spokenSummary());
+    buffer.write(' ');
     buffer.write('All systems are primed and at your disposal. What shall we conquer first, sir?');
 
     return buffer.toString();

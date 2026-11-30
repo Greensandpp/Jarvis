@@ -12,6 +12,8 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
+import '../one/todays_news.dart';
+import '../one/metals_brief_screen.dart';
 import '../models/task_history_entry.dart';
 import '../widgets/airspace_radar_dialog.dart';
 import '../widgets/brain_dump_dialog.dart';
@@ -856,6 +858,7 @@ class JarvisService extends ChangeNotifier {
 
   /// Aborts any running task immediately.
   Future<void> abortTask() async {
+    ++_commandGeneration;
     JarvisBrainService.instance.cancel();
     _standDown();
     if (_executor.isBusy) {
@@ -2205,6 +2208,65 @@ Mastering the boundless road.
       }
     }
 
+    final weatherHere = RegExp(
+      r"^(?:(?:what(?:'s| is) the |how is the )?(?:local )?weather(?: here| today| now)?|(?:இன்றைய |இங்கு )?வானிலை)[?.!]*$",
+    ).hasMatch(lower);
+    if (weatherHere) {
+      final generation = _commandGeneration;
+      _phase = JarvisPhase.thinking;
+      _statusMessage = 'CHECKING LOCAL WEATHER';
+      notifyListeners();
+      final forecast = await JarvisToolsService.instance.getWeather('');
+      if (generation != _commandGeneration) return;
+      _lastJarvisSpeech = forecast;
+      _phase = JarvisPhase.speaking;
+      notifyListeners();
+      await _voice.speakIn(forecast, languageTag: 'en-IN', neuralVoice: '',
+        offlineOnly: true, female: SettingsService.instance.preferFemaleVoice);
+      if (generation == _commandGeneration) _standDown();
+      return;
+    }
+
+    final metalsBrief = lower.contains('gold and silver brief') ||
+        lower.contains('afternoon brief') ||
+        (RegExp(r'தங்கம்|வெள்ளி').hasMatch(lower) && lower.contains('brief'));
+    if (metalsBrief) {
+      final generation = _commandGeneration;
+      final tamil = RegExp(r'[\u0B80-\u0BFF]').hasMatch(trimmed);
+      final brief = await MetalsBriefStore.spokenSummary(tamil: tamil);
+      if (generation != _commandGeneration) return;
+      _phase = JarvisPhase.speaking;
+      _statusMessage = 'LOCAL GOLD & SILVER BRIEF';
+      _lastJarvisSpeech = brief;
+      notifyListeners();
+      await _voice.speakIn(brief, languageTag: tamil ? 'ta-IN' : 'en-IN',
+        neuralVoice: '', offlineOnly: true, female: SettingsService.instance.preferFemaleVoice);
+      if (generation == _commandGeneration) _standDown();
+      return;
+    }
+
+    final edition = todayNewsIntent(trimmed);
+    if (edition != null) {
+      final generation = _commandGeneration;
+      _statusMessage = 'CHECKING TODAY’S NEWS';
+      notifyListeners();
+      final brief = await getTodayNews(edition,
+          externalLookups: SettingsService.instance.allowExternalLookups);
+      if (generation != _commandGeneration) return;
+      _phase = JarvisPhase.speaking;
+      _statusMessage = 'TODAY’S NEWS';
+      _lastJarvisSpeech = brief.display;
+      notifyListeners();
+      await _voice.speakIn(brief.spoken,
+        languageTag: edition.tamil ? 'ta-IN' : 'en-IN',
+        neuralVoice: '',
+        offlineOnly: edition.topic == 'local',
+        female: SettingsService.instance.preferFemaleVoice,
+      );
+      if (generation == _commandGeneration) await _startFollowUpListening();
+      return;
+    }
+
     // 11. Fast Live Breaking News Filter
     final isNews = lower.contains('news') ||
         lower.contains('headline') ||
@@ -2373,6 +2435,7 @@ Mastering the boundless road.
       _dialogHistory.removeRange(0, 2);
     }
 
+    var recordConversation = true;
     switch (intent.type) {
       case JarvisIntentType.news:
         _phase = JarvisPhase.thinking;
@@ -2504,11 +2567,20 @@ Mastering the boundless road.
         _statusMessage = 'METEOROLOGICAL TELEMETRY';
         notifyListeners();
 
-        final speakAckFuture = _voice.speak(ack);
+        final speakAckFuture = loc.trim().isEmpty ? Future<void>.value() : _voice.speak(ack);
         final weatherFuture = JarvisToolsService.instance.getWeather(loc);
         final weatherResult = await weatherFuture;
 
         _phase = JarvisPhase.thinking;
+        if (loc.trim().isEmpty) {
+          _lastJarvisSpeech = weatherResult;
+          _phase = JarvisPhase.speaking;
+          notifyListeners();
+          recordConversation = false;
+          await _voice.speakIn(weatherResult, languageTag: 'en-IN', neuralVoice: '',
+            offlineOnly: true, female: SettingsService.instance.preferFemaleVoice);
+          break;
+        }
         _statusMessage = 'SYNTHESIZING WEATHER REPORT';
         notifyListeners();
 
@@ -2590,7 +2662,13 @@ Mastering the boundless road.
         _lastJarvisSpeech = briefing;
         _phase = JarvisPhase.speaking;
         notifyListeners();
-        await _voice.speak(briefing);
+        if (isMorning) {
+          recordConversation = false;
+          await _voice.speakIn(briefing, languageTag: 'en-IN', neuralVoice: '',
+            offlineOnly: true, female: SettingsService.instance.preferFemaleVoice);
+        } else {
+          await _voice.speak(briefing);
+        }
         break;
 
       case JarvisIntentType.finance:
@@ -3069,7 +3147,9 @@ Mastering the boundless road.
     }
 
     // Persist conversation turn and auto-extract user preferences/facts across sessions
-    unawaited(ConversationalMemoryService.instance.recordTurn(trimmed, _lastJarvisSpeech));
+    if (recordConversation) {
+      unawaited(ConversationalMemoryService.instance.recordTurn(trimmed, _lastJarvisSpeech));
+    }
 
     // Follow-up hands-free continuous listening
     await _startFollowUpListening();

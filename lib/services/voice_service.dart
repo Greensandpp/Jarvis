@@ -393,6 +393,7 @@ class VoiceService {
     required String languageTag,
     required String neuralVoice,
     required bool female,
+    bool offlineOnly = false,
   }) async {
     final clean = sanitizeForSpeech(text);
     if (clean.isEmpty) return;
@@ -416,7 +417,7 @@ class VoiceService {
       try {
         publishAvatarSpeech(clean, languageTag: languageTag);
         final settings = SettingsService.instance;
-        if (neuralVoice.isNotEmpty &&
+        if (!offlineOnly && neuralVoice.isNotEmpty &&
             settings.useNeuralVoice &&
             settings.allowCloudTts) {
           final played = await EdgeTtsService.instance.speak(
@@ -439,7 +440,7 @@ class VoiceService {
           return;
         }
         await _tts.setLanguage(languageTag);
-        final used = await _applyLocalVoice(languageTag, female: female);
+        final used = await _applyLocalVoice(languageTag, female: female, offlineOnly: offlineOnly);
         if (ticket.cancelled) return;
         if (used == null) {
           lastVoiceUsed = '$languageTag offline voice unavailable — text only';
@@ -504,10 +505,10 @@ class VoiceService {
 
   /// Applies the chosen local voice for [languageTag] (offline fallback:
   /// the engine default for that language when nothing better exists).
-  Future<String?> _applyLocalVoice(String languageTag, {required bool female}) async {
+  Future<String?> _applyLocalVoice(String languageTag, {required bool female, required bool offlineOnly}) async {
     final s = SettingsService.instance;
     final all = await installedVoices();
-    final eligible = s.allowCloudTts ? all : all.where((v) => !v.networkRequired).toList();
+    final eligible = !offlineOnly && s.allowCloudTts ? all : all.where((v) => !v.networkRequired).toList();
     final c = chooseVoice(eligible, languageTag, preferFemale: female, pinned: s.ttsVoicePinned(languageTag));
     final v = c.voice;
     if (v != null) {

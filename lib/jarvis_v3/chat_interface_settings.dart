@@ -9,6 +9,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
 
   /// Allowed auto-hide delays, in seconds.
   static const delays = [3, 5, 8, 15, 30];
+  static const defaultDelaySeconds = 3;
 
   static const _kAutoHide = 'v3_chat_auto_hide';
   static const _kDelay = 'v3_chat_auto_hide_delay_s';
@@ -24,7 +25,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
   static const qualities = ['ultra', 'high', 'balanced', 'battery'];
   String quality = 'balanced';
   bool autoHide = true;
-  int delaySeconds = 8;
+  int delaySeconds = defaultDelaySeconds;
   double glow = 0.6; // 0..1
   double fontScale = 1.0; // 0.85..1.4
   double opacity = 0.55; // bubble fill opacity 0.2..0.9
@@ -43,8 +44,8 @@ class ChatInterfaceSettings extends ChangeNotifier {
     final q = p.getString('v3_render_quality');
     quality = qualities.contains(q) ? q! : 'balanced';
     autoHide = p.getBool(_kAutoHide) ?? true;
-    final d = p.getInt(_kDelay) ?? 8;
-    delaySeconds = delays.contains(d) ? d : 8;
+    final d = p.getInt(_kDelay) ?? defaultDelaySeconds;
+    delaySeconds = delays.contains(d) ? d : defaultDelaySeconds;
     glow = (p.getDouble(_kGlow) ?? 0.6).clamp(0.0, 1.0);
     fontScale = (p.getDouble(_kFont) ?? 1.0).clamp(0.85, 1.4);
     opacity = (p.getDouble(_kOpacity) ?? 0.55).clamp(0.2, 0.9);
@@ -101,7 +102,7 @@ class ChatInterfaceSettings extends ChangeNotifier {
   void resetForTest() {
     quality = 'balanced';
     autoHide = true;
-    delaySeconds = 8;
+    delaySeconds = defaultDelaySeconds;
     glow = 0.6;
     fontScale = 1.0;
     opacity = 0.55;

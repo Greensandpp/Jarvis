@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../one/memory_handoff.dart';
 
 import '../../brain/brain.dart';
 import '../../brain/jarvis_brain_service.dart';
@@ -33,7 +34,7 @@ class ControlCenterScreen extends StatelessWidget {
       ('API key & Models', 'Provider, key (stored on phone), model', Icons.key, () => go(const SettingsScreen())),
       ('Diagnostics', 'AI DNS/TLS/key/model test, microphone & TTS', Icons.network_check, () => go(const _DiagnosticsPage())),
       ('Voice', 'Female voice, Tamil/English mic, neural voice', Icons.record_voice_over, () => go(const _VoicePage())),
-      ('Memory & Backup', 'Recall, correct, undo, encrypted backup/restore', Icons.memory, () => go(const _MemoryPage())),
+      ('Memory & Backup', 'Recall, correct, undo, encrypted backup/restore', Icons.memory, () => go(const OneMemoryScreen())),
       ('Learning', 'Corrections JARVIS must follow, learned skills', Icons.school, () => go(const _LearningPage())),
       ('Trading (paper)', 'Risk gate, indicators, OI, journal audit', Icons.candlestick_chart, () => go(const TradingAiScreen())),
       ('Agents & Audit', 'Five agents and every tool action', Icons.groups, () => go(const _AgentsPage())),
@@ -297,13 +298,13 @@ class _VoicePageState extends State<_VoicePage> {
       );
 }
 
-class _MemoryPage extends StatefulWidget {
-  const _MemoryPage();
+class OneMemoryScreen extends StatefulWidget {
+  const OneMemoryScreen({super.key});
   @override
-  State<_MemoryPage> createState() => _MemoryPageState();
+  State<OneMemoryScreen> createState() => _MemoryPageState();
 }
 
-class _MemoryPageState extends State<_MemoryPage> {
+class _MemoryPageState extends State<OneMemoryScreen> {
   final m = ConversationalMemoryService.instance;
   final _add = TextEditingController();
   @override
@@ -320,8 +321,15 @@ class _MemoryPageState extends State<_MemoryPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Memory & Backup')),
+        appBar: AppBar(title: const Text('ONE Memory & History')),
         body: ListView(padding: const EdgeInsets.all(12), children: [
+          ListTile(
+            leading: const Icon(Icons.sync_alt),
+            title: const Text('Cross-AI handoff'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const MemoryHandoffScreen(),
+            )),
+          ),
           Text('${m.facts.length} memories on this phone', key: const ValueKey('mem-count')),
           Row(children: [
             Expanded(child: TextField(key: const ValueKey('mem-add-text'), controller: _add,

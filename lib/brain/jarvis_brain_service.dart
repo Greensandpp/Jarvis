@@ -253,7 +253,9 @@ class JarvisBrainService {
         required: const ['location'],
         agent: JarvisAgent.researcher,
         run: (a) async {
-          final r = await JarvisToolsService.instance.getWeather(_s(a, 'location'));
+          final city = _s(a, 'location');
+          if (city.trim().isEmpty) return const ToolResult(false, 'Ask for a city to look up.');
+          final r = await JarvisToolsService.instance.getWeather(city);
           return ToolResult(!r.startsWith('Privacy Lock'), r);
         },
       ),

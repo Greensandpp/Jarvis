@@ -1,3 +1,4 @@
+import '../one/brief_location.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -294,9 +295,15 @@ class JarvisToolsService {
   // ------------------------------------------------------------------
 
   /// Retrieves real-time weather and temperature for [location].
-  Future<String> getWeather(String location) async {
+  Future<String> getWeather(String location, {String? expectedCity}) async {
     if (!SettingsService.instance.allowExternalLookups) return 'Privacy Lock: external weather lookup is disabled in Settings.';
-    final loc = location.trim();
+    final selected = location.trim();
+    final market = selected.isEmpty
+        ? (await BriefLocationService.instance.read()).currentAt(DateTime.now())
+        : null;
+    final loc = selected.isNotEmpty ? selected : market?.locality;
+    final city = expectedCity ?? market?.city;
+    if (loc == null) return 'Set a Daily Brief city to check local weather.';
     try {
       final url = Uri.parse(
         'https://wttr.in/${Uri.encodeComponent(loc)}?format=%l:+%c+%t,+%C,+wind+%w,+humidity+%h',
@@ -306,7 +313,9 @@ class JarvisToolsService {
           );
       if (resp.statusCode == 200) {
         final body = resp.body.trim();
-        if (body.isNotEmpty && !body.contains('Unknown location')) {
+        if (body.isNotEmpty && !body.contains('Unknown location') &&
+            (city == null || body.toLowerCase().startsWith('${city.toLowerCase()},') ||
+             body.toLowerCase().startsWith('${city.toLowerCase()}:'))) {
           return body;
         }
       }

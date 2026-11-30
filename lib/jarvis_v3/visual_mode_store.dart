@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -75,7 +77,8 @@ class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
       (m) => m.name == p.getString(JarvisVisualModeHostState.storageKey),
       orElse: () => JarvisVisualMode.core,
     );
-    _apply(native, p.getBool(neoKey) ?? false);
+    _apply(native, p.getBool(neoKey) ??
+        (Platform.isAndroid && !p.containsKey(JarvisVisualModeHostState.storageKey)));
   }
 
   Future<void> select(JarvisVisualMode m) async {

@@ -268,18 +268,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
               children: [
                 ListTile(leading: const Icon(Icons.offline_bolt), title: const Text('Phone-local AI'), subtitle: const Text('No API key · model import and device test'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LocalBrainScreen()))),
+                // "Private Agent" and "Phone Agent" were two labels for one
+                // route; one entry now. Provider, URL, key and model live once,
+                // in the AI Intelligence Engine card below.
                 ListTile(
-                  leading: const Icon(Icons.smart_toy_outlined), title: const Text('Agents'),
-                  subtitle: const Text('Private Agent / Phone Agent'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (context) => Scaffold(
-                    appBar: AppBar(title: const Text('Agents')),
-                    body: ListView(children: [
-                      for (final label in ['Private Agent', 'Phone Agent'])
-                        ListTile(title: Text(label), onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const HomeScreen(agentMode: AppMode.agent)),
-                        )),
-                    ]),
-                  ))),
+                  key: const ValueKey('settings-phone-agent'),
+                  leading: const Icon(Icons.smart_toy_outlined), title: const Text('Phone Agent'),
+                  subtitle: const Text('Device automation · uses the AI Intelligence Engine settings below'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HomeScreen(agentMode: AppMode.agent)),
+                  ),
                 ),
                 _sectionHeader(
                   icon: Icons.psychology_rounded,

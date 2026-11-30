@@ -150,22 +150,20 @@ void main() {
     expect(AvatarSettings.decode(prefs.getString('avatar_settings_v1_serpent_guardian')).introSound, isFalse);
   });
 
-  testWidgets('Serpent Guardian is one selectable mode in the existing host; dock routes to native JARVIS',
+  testWidgets('Serpent Guardian is excluded from the host; its source stays as backup only',
       (tester) async {
     tester.view.physicalSize = const Size(1236, 2745);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final phase = _Phase();
-    final commands = <String>[];
-    var mic = 0;
     final live = LiveVoiceController(observeLifecycle: false);
     await tester.pumpWidget(MaterialApp(
       home: MediaQuery(
         data: const MediaQueryData(size: Size(412, 915)),
         child: Scaffold(
           body: JarvisVisualModeHost(
-            onCommand: commands.add,
-            onMicrophone: () async => mic++,
+            onCommand: (_) {},
+            onMicrophone: () async {},
             phaseSource: phase,
             phaseReader: () => phase.value,
             soundReader: () => .2,
@@ -179,22 +177,10 @@ void main() {
       ),
     ));
     await _frames(tester, 0.3);
-    expect(visualModes, contains('serpent'));
-    await tester.tap(find.byKey(const ValueKey('mode-serpent')));
-    await _frames(tester, 0.5);
-    expect(find.byType(SerpentGuardianView), findsOneWidget);
-    expect(find.byKey(const ValueKey('core-hud')), findsNothing, reason: 'one selected avatar at a time');
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('jarvis_visual_mode_v1'), 'serpent');
-    await tester.enterText(find.byKey(const ValueKey('dock-input')), 'hello guardian');
-    await tester.tap(find.byKey(const ValueKey('dock-send')));
-    await tester.tap(find.byKey(const ValueKey('dock-mic')));
-    await _frames(tester, 0.2);
-    expect(commands, ['hello guardian']);
-    expect(mic, 1);
-    await tester.tap(find.byKey(const ValueKey('mode-core')));
-    await _frames(tester, 0.4);
+    expect(visualModes, isNot(contains('serpent')));
+    expect(find.byKey(const ValueKey('mode-serpent')), findsNothing);
     expect(find.byType(SerpentGuardianView), findsNothing);
+    expect(find.byKey(const ValueKey('core-hud')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:private_agent/app.dart';
 import 'package:private_agent/jarvis_v3/holographic_stage.dart';
+import 'package:private_agent/jarvis_v3/one_neo_renderer.dart';
 import 'package:private_agent/models/skill.dart';
 import 'package:private_agent/models/task_step.dart';
 import 'package:private_agent/screens/settings/settings_screen.dart';
@@ -143,7 +144,10 @@ void main() {
     await tester.pumpWidget(const PrivateAgentApp());
     await tester.pumpAndSettle();
 
-    expect(find.byType(HolographicStage), findsOneWidget);
+    // Factory first run opens the original NEO renderer (Intelligence
+    // Reactor 3D); the excluded armoured robot stage is never mounted.
+    expect(find.byType(OneNeoRenderer), findsOneWidget);
+    expect(find.byType(HolographicStage), findsNothing);
     expect(find.text('Meet J.A.R.V.I.S.'), findsNothing);
     expect(find.byKey(const ValueKey('v3-dock')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

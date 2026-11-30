@@ -50,9 +50,8 @@ class _OneNeoRendererState extends State<OneNeoRenderer>
         throw StateError('Native renderer build not staged');
       }
       await rootBundle.loadString('assets/one_web/native.html');
-      final supported = await WebViewFeature.isFeatureSupported(
-          WebViewFeature.WEB_VIEW_ASSET_LOADER);
-      if (!supported) throw StateError('Android WebView asset loader unavailable');
+      // WebViewAssetLoader is the androidx.webkit request interceptor: it is a
+      // library shim, not a WebView feature, so no feature probe applies.
       if (mounted) setState(() => _ready = true);
     } catch (_) {
       if (mounted) setState(() =>

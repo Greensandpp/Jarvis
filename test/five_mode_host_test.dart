@@ -57,18 +57,22 @@ Future<void> _settle(WidgetTester t) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('all modes (five originals + Serpent Guardian) are selectable and Core is the default', (tester) async {
+  testWidgets('only owner-approved modes are selectable (AIRA and Serpent excluded) and Core is the native default', (tester) async {
     tester.view.physicalSize = const Size(1236, 2745);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final h = _Harness();
     await tester.pumpWidget(h.build());
     await _settle(tester);
-    expect(JarvisVisualMode.values.map((m) => m.label),
-        ['JARVIS Core', 'AIRA', 'Agent Office', 'APEX', 'MIRA', 'Serpent Guardian']);
-    for (final m in JarvisVisualMode.values) {
+    expect(JarvisVisualMode.selectable.map((m) => m.label),
+        ['JARVIS Core', 'Agent Office', 'APEX', 'MIRA']);
+    for (final m in JarvisVisualMode.selectable) {
       expect(find.byKey(ValueKey('mode-${m.name}')), findsOneWidget);
     }
+    expect(find.byKey(const ValueKey('mode-aira')), findsNothing);
+    expect(find.byKey(const ValueKey('mode-serpent')), findsNothing);
+    expect(find.textContaining('Serpent'), findsNothing);
+    expect(find.textContaining('AIRA'), findsNothing);
     expect(find.byKey(const ValueKey('core-hud')), findsOneWidget);
     // Core keeps its own native HUD controls; shared dock is not duplicated.
     expect(find.byKey(const ValueKey('dock-input')), findsNothing);
@@ -81,17 +85,17 @@ void main() {
     final h = _Harness();
     await tester.pumpWidget(h.build());
     await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('mode-aira')));
+    await tester.tap(find.byKey(const ValueKey('mode-apex')));
     await _settle(tester);
-    expect(find.byType(AiraModeView), findsOneWidget);
+    expect(find.text('APEX • REACTOR'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('jarvis_visual_mode_v1'), 'aira');
+    expect(prefs.getString('jarvis_visual_mode_v1'), 'apex');
 
     // Simulated cold restart: new widget tree, same storage.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(_Harness().build());
     await _settle(tester);
-    expect(find.byType(AiraModeView), findsOneWidget);
+    expect(find.text('APEX • REACTOR'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('mode-core')));
     await _settle(tester);
@@ -114,7 +118,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('AIRA, Office, APEX and MIRA route text and mic to the same native callbacks',
+  testWidgets('a stored AIRA or Serpent preference cannot resurrect an excluded model', (tester) async {
+    for (final old in ['aira', 'serpent']) {
+      SharedPreferences.setMockInitialValues({'jarvis_visual_mode_v1': old});
+      await tester.pumpWidget(_Harness().build());
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('core-hud')), findsOneWidget, reason: old);
+      expect(find.byType(AiraModeView), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(JarvisVisualMode.parseOrCore('aira'), JarvisVisualMode.core);
+    expect(JarvisVisualMode.parseOrCore('serpent'), JarvisVisualMode.core);
+  });
+
+  testWidgets('Office, APEX and MIRA route text and mic to the same native callbacks',
       (tester) async {
     tester.view.physicalSize = const Size(1236, 2745);
     tester.view.devicePixelRatio = 3;
@@ -122,7 +139,7 @@ void main() {
     final h = _Harness();
     await tester.pumpWidget(h.build());
     await _settle(tester);
-    for (final m in [JarvisVisualMode.aira, JarvisVisualMode.office,
+    for (final m in [JarvisVisualMode.office,
         JarvisVisualMode.apex, JarvisVisualMode.mira]) {
       await tester.tap(find.byKey(ValueKey('mode-${m.name}')));
       await _settle(tester);
@@ -131,9 +148,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('dock-mic')));
       await _settle(tester);
     }
-    expect(h.commands, ['hello from aira', 'hello from office', 'hello from apex',
-        'hello from mira']);
-    expect(h.mic, 4);
+    expect(h.commands, ['hello from office', 'hello from apex', 'hello from mira']);
+    expect(h.mic, 3);
     // Unconfigured Live voice is honestly DISCONNECTED, never "online".
     expect(find.text('OFFLINE · ₹0 · LIVE NOT SET UP'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -160,7 +176,7 @@ void main() {
 
   // Coverage for phase notifications arriving during a build. NOTE: this did not
   // reproduce the emulator badge/dock mismatch; that remains open.
-  testWidgets('phase change notified during a build still reaches the AIRA badge',
+  testWidgets('phase change notified during a build still reaches the shared dock badge',
       (tester) async {
     tester.view.physicalSize = const Size(1236, 2745);
     tester.view.devicePixelRatio = 3;
@@ -168,7 +184,7 @@ void main() {
     final h = _Harness();
     await tester.pumpWidget(h.build());
     await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('mode-aira')));
+    await tester.tap(find.byKey(const ValueKey('mode-apex')));
     await _settle(tester);
     // Simulate JarvisService notifying from inside a frame's build phase.
     await tester.pumpWidget(Builder(builder: (context) {
@@ -177,49 +193,7 @@ void main() {
     }));
     expect(tester.takeException(), isNull);
     await _settle(tester);
-    expect(find.textContaining('LIVE · SPEAKING'), findsOneWidget);
     expect(find.text('JARVIS · SPEAKING'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('AIRA model picker shows 10 live cards and persists choice', (tester) async {
-    tester.view.physicalSize = const Size(1236, 2745);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    final h = _Harness();
-    await tester.pumpWidget(h.build());
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('mode-aira')));
-    await _settle(tester);
-    final strip = find.byKey(const ValueKey('aira-model-strip'));
-    expect(strip, findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('aira-model-solarFlare')), 150,
-        scrollable: find.descendant(of: strip, matching: find.byType(Scrollable)));
-    await tester.ensureVisible(find.byKey(const ValueKey('aira-model-solarFlare')));
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('aira-model-solarFlare')));
-    await _settle(tester);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(AiraPreferences.kModel), 'solarFlare');
-    expect(find.textContaining('SOLAR FLARE'), findsOneWidget);
-    // Previews animate: the live core advances frames over time.
-    final core = tester.state<AiraCoreViewState>(find.byKey(const ValueKey('aira-main-core')));
-    final before = core.paintedFrames;
-    await tester.pump(const Duration(milliseconds: 500));
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(core.paintedFrames, greaterThan(before));
-    // State preview chip is labelled PREVIEW, live state labelled LIVE.
-    expect(find.textContaining('LIVE · IDLE'), findsOneWidget);
-    final speaking = find.widgetWithText(ChoiceChip, 'Speaking');
-    await tester.scrollUntilVisible(speaking, 120, scrollable: find.descendant(
-        of: find.byKey(const ValueKey('aira-state-strip')), matching: find.byType(Scrollable)));
-    await tester.ensureVisible(speaking);
-    await _settle(tester);
-    await tester.tap(speaking);
-    await _settle(tester);
-    expect(find.textContaining('PREVIEW · SPEAKING'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -230,14 +204,11 @@ void main() {
     final h = _Harness();
     await tester.pumpWidget(h.build());
     await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('mode-aira')));
+    await tester.tap(find.byKey(const ValueKey('mode-apex')));
     await _settle(tester);
     expect(tester.takeException(), isNull);
     final input = tester.getRect(find.byKey(const ValueKey('dock-input')));
     expect(input.bottom, lessThanOrEqualTo(1300 / 3));
-    // Compact layout swaps the strip for a model button.
-    expect(find.byKey(const ValueKey('aira-model-strip')), findsNothing);
-    expect(find.byType(FilledButton), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

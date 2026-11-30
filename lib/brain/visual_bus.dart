@@ -11,9 +11,13 @@ class VisualRequest {
 
 final ValueNotifier<VisualRequest?> visualBus = ValueNotifier<VisualRequest?>(null);
 
-const visualModes = ['core', 'aira', 'office', 'apex', 'mira', 'serpent'];
+// AIRA and Serpent are excluded by owner decision (30 Nov 2026).
+const visualModes = ['core', 'office', 'apex', 'mira'];
 
 Future<void> requestVisual({String? mode, String? airaModel}) async {
+  // An excluded or unknown mode is never persisted or broadcast.
+  if (mode != null && !visualModes.contains(mode)) return;
+  if (mode != 'aira') airaModel = null;
   final p = await SharedPreferences.getInstance();
   if (mode != null) await p.setString('jarvis_visual_mode_v1', mode);
   if (airaModel != null) await p.setString('aira_model_v1', airaModel);

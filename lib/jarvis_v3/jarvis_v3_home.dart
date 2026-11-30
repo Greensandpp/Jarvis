@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../avatar/avatar_runtime.dart' show AvatarSound;
 import 'package:flutter/material.dart';
 
 import '../services/jarvis_service.dart';
@@ -8,11 +7,10 @@ import '../services/task_executor.dart';
 import '../services/voice_service.dart';
 import '../services/local_brain/local_brain_service.dart';
 import '../widgets/jarvis_visual_mode_host.dart';
-import '../widgets/aira/aira_view.dart';
+import '../widgets/jarvis_hud_widget.dart';
 import '../widgets/jarvis_local_visuals.dart';
 import '../widgets/agent_office_view.dart';
 import '../services/agent_office/agent_office.dart';
-import '../avatar/serpent_guardian_view.dart';
 import 'assistant_activity.dart';
 import 'chat_auto_hide.dart';
 import 'chat_interface_settings.dart';
@@ -22,7 +20,6 @@ import 'neon_dock.dart';
 import 'neon_theme.dart';
 import 'visual_mode_store.dart';
 import 'holographic_stage.dart';
-import 'hologram_theme_store.dart';
 import 'one_neo_renderer.dart';
 
 /// Everything the main screen reads from, or sends to, the real services.
@@ -183,7 +180,6 @@ class JarvisV3HomeState extends State<JarvisV3Home>
   late final AssistantActivityEngine activity;
   late final ConversationStore conversation;
   late final ChatAutoHideController autoHide;
-  late final AiraPhaseBinding _aira;
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
@@ -211,7 +207,6 @@ class JarvisV3HomeState extends State<JarvisV3Home>
       delay: _settings.delay,
       showWhileSpeaking: _settings.showWhileSpeaking,
     );
-    _aira = AiraPhaseBinding(b.source, () => b.activitySignals().phase);
     activity.addListener(_onActivity);
     conversation.addListener(_onConversation);
     _settings.addListener(_onSettings);
@@ -227,6 +222,11 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     _modes.addListener(_onModelChanged);
     _modes.ensureLoaded();
     if (_modes.useNeo || _modes.value != JarvisVisualMode.core) _introRunning = false;
+    // The only intro driver was the 3D armoured full-body robot and serpent
+    // stage, which the owner removed (30 Nov 2026). The original Command
+    // Center cinematic intro is not ported yet, so no intro plays rather than
+    // the excluded one. Tests may still force it with [JarvisV3Home.playIntro].
+    if (widget.playIntro != true) _introRunning = false;
     autoHide.setActivity(activity.value);
     autoHide.reveal();
   }
@@ -326,7 +326,6 @@ class JarvisV3HomeState extends State<JarvisV3Home>
     activity.dispose();
     conversation.dispose();
     autoHide.dispose();
-    _aira.dispose();
     _input.dispose();
     _focus.dispose();
     _scroll.dispose();
@@ -343,10 +342,16 @@ class JarvisV3HomeState extends State<JarvisV3Home>
       (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
   // Mount only the selected original visual, never a second input dock.
+  // JARVIS Core is the original HUD (cyan/golden energy core and humanoid
+  // hologram). Excluded values (AIRA, Serpent) can never be selected; they
+  // resolve to the same HUD if an old preference ever reaches here.
   Widget _visual(JarvisVisualMode mode) => switch (mode) {
-    JarvisVisualMode.core => _holographicVisual(),
-    JarvisVisualMode.aira => AiraModeView(
-      liveState: _aira, soundLevel: widget.bindings.soundLevel),
+    JarvisVisualMode.core ||
+    JarvisVisualMode.aira ||
+    JarvisVisualMode.serpent =>
+      // The original HUD has no reduced-motion switch of its own; stopping
+      // its tickers honours the owner's Reduce Motion setting.
+      TickerMode(enabled: !_reduceMotion, child: const JarvisHudWidget()),
     JarvisVisualMode.office => AgentOfficeView(
       controller: AgentOfficeController.instance,
       localTask: () {
@@ -356,33 +361,7 @@ class JarvisV3HomeState extends State<JarvisV3Home>
       localTaskListenable: TaskExecutor.instance),
     JarvisVisualMode.apex => const JarvisLocalVisual(apex: true),
     JarvisVisualMode.mira => const JarvisLocalVisual(apex: false),
-    JarvisVisualMode.serpent => SerpentGuardianView(
-      phaseSource: widget.bindings.source,
-      phaseReader: () => widget.bindings.activitySignals().phase,
-      soundReader: widget.bindings.soundLevel),
   };
-
-  Widget _holographicVisual() => ValueListenableBuilder<String>(
-    valueListenable: HologramThemeStore.instance,
-    builder: (context, theme, _) => HolographicStage(
-      key: _stageKey,
-      activity: activity,
-      theme: theme,
-      soundLevel: widget.bindings.soundLevel,
-      onTap: () {
-        widget.bindings.toggleMic();
-      },
-      playIntro: _introRunning && !_reduceMotion,
-      reduceMotion: _reduceMotion,
-      onReady: () {
-        if (_introRunning && !_reduceMotion && _settings.introSound) unawaited(AvatarSound.play('intro'));
-      },
-      onIntroFinished: () {
-        unawaited(VoiceService.instance.stopEffect());
-        if (mounted && _introRunning) setState(() => _introRunning = false);
-      },
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {

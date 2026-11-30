@@ -10,20 +10,14 @@ import 'visual_bus.dart';
 class LocalIntents {
   LocalIntents._();
 
-  static const _airaModels = {
-    'neural': 'neuralReactor', 'reactor': 'neuralReactor', 'amber': 'amberHologram', 'electric': 'electricWeb',
-    'lightning': 'electricWeb', 'head': 'aiHead', 'jelly': 'jellyfish', 'violet': 'violetVortex', 'vortex': 'violetVortex',
-    'aurora': 'auroraRibbon', 'ribbon': 'auroraRibbon', 'dna': 'dnaHelix', 'helix': 'dnaHelix', 'crystal': 'crystalBloom',
-    'solar': 'solarFlare', 'flare': 'solarFlare',
-  };
 
   static String _t(ReplyLanguage l, String en, String ta, String tg) =>
       switch (l) { ReplyLanguage.tamil => ta, ReplyLanguage.tanglish => tg, ReplyLanguage.english => en };
 
   static String offlineHelp(ReplyLanguage l) => _t(l,
-      'Offline I can still tell the time and date, switch visuals (say "switch to AIRA"), and change reply language or voice.',
+      'Offline I can still tell the time and date, switch visuals (say "switch to APEX"), and change reply language or voice.',
       'இணையம் இல்லாமலும் நேரம், தேதி, காட்சி மாற்றம், மொழி மற்றும் குரல் மாற்றம் செய்ய முடியும்.',
-      'Offline-la kooda time, date sollalam, visual maathalam ("AIRA-ku maathu"), language and voice maathalam.');
+      'Offline-la kooda time, date sollalam, visual maathalam ("APEX-ku maathu"), language and voice maathalam.');
 
   /// Returns a reply, or null when the brain should handle it.
   static Future<String?> handle(String text, ReplyLanguage lang) async {
@@ -50,22 +44,16 @@ class LocalIntents {
       return _t(lang, 'Today is $d.', 'இன்று $d.', 'Inniki $d.');
     }
 
-    // Visual switching: "switch to aira", "aira mode", "AIRA-ku maathu", "show apex", "aira jellyfish"
-    final vm = RegExp(r'\b(core|jarvis core|arc|aira|office|agent office|apex|mira|serpent guardian|serpent|naagam)\b').firstMatch(t);
+    // Visual switching: "switch to apex", "mira mode", "APEX-ku maathu", "show office".
+    // AIRA and Serpent are excluded by owner decision and are not recognised.
+    final vm = RegExp(r'\b(core|jarvis core|arc|office|agent office|apex|mira)\b').firstMatch(t);
     final switchVerb = RegExp(r'\b(switch|change|show|open|mode|maathu|maathu|maattu|மாற்று|காட்டு|style|visual|look)\b').hasMatch(t) ||
         t.split(RegExp(r'\s+')).length <= 3;
     if (vm != null && switchVerb && !t.contains('?') && !t.startsWith('what')) {
       var mode = vm.group(1)!;
-      mode = switch (mode) { 'jarvis core' || 'arc' => 'core', 'agent office' => 'office',
-        'serpent guardian' || 'naagam' => 'serpent', _ => mode };
-      String? model;
-      if (mode == 'aira') {
-        for (final e in _airaModels.entries) {
-          if (t.contains(e.key)) model = e.value;
-        }
-      }
-      await requestVisual(mode: mode, airaModel: model);
-      final name = mode.toUpperCase() + (model == null ? '' : ' · $model');
+      mode = switch (mode) { 'jarvis core' || 'arc' => 'core', 'agent office' => 'office', _ => mode };
+      await requestVisual(mode: mode);
+      final name = mode.toUpperCase();
       return _t(lang, 'Switched to $name.', '$name காட்சிக்கு மாற்றினேன்.', '$name-ku maathiten.');
     }
 

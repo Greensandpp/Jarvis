@@ -34,6 +34,28 @@ enum JarvisVisualMode {
   final String label;
   final String shortLabel;
   final IconData icon;
+
+  /// Owner decision (30 Nov 2026): AIRA and Serpent Guardian (including the
+  /// procedural prototype) are removed from every visible gallery, Home,
+  /// diagnostics and voice switching. The values and their source/assets stay
+  /// in the codebase as backup so old preferences still parse.
+  static const excluded = {JarvisVisualMode.aira, JarvisVisualMode.serpent};
+  static final List<JarvisVisualMode> selectable =
+      values.where((m) => !excluded.contains(m)).toList(growable: false);
+
+  bool get isSelectable => !excluded.contains(this);
+
+  /// Resolves a stored or requested name; excluded or unknown names fall back
+  /// to [core] so an old preference can never resurrect a removed model.
+  static JarvisVisualMode? tryParse(String? name) {
+    for (final m in selectable) {
+      if (m.name == name) return m;
+    }
+    return null;
+  }
+
+  static JarvisVisualMode parseOrCore(String? name) =>
+      tryParse(name) ?? JarvisVisualMode.core;
 }
 
 /// Maps the shared JARVIS phase to an AIRA visual state. "Completed" is a
@@ -171,22 +193,19 @@ class JarvisVisualModeHostState extends State<JarvisVisualModeHost> {
   void _onVisualRequest() {
     final m = visualBus.value?.mode;
     if (m == null) return;
-    for (final v in JarvisVisualMode.values) {
-      if (v.name == m) select(v, persist: false);
-    }
+    final v = JarvisVisualMode.tryParse(m);
+    if (v != null) select(v, persist: false);
   }
 
   Future<void> _restore() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final selected = JarvisVisualMode.values.firstWhere(
-      (item) => item.name == prefs.getString(storageKey),
-      orElse: () => JarvisVisualMode.core,
-    );
+    final selected = JarvisVisualMode.parseOrCore(prefs.getString(storageKey));
     select(selected, persist: false);
   }
 
   void select(JarvisVisualMode next, {bool persist = true}) {
+    if (!next.isSelectable) next = JarvisVisualMode.core;
     if (mode != next && mounted) {
       setState(() { mode = next; });
     }
@@ -239,7 +258,7 @@ class JarvisVisualModeHostState extends State<JarvisVisualModeHost> {
       SizedBox(height: 58, child: Row(
         key: const ValueKey('mode-selector'),
         children: [
-          for (final item in JarvisVisualMode.values)
+          for (final item in JarvisVisualMode.selectable)
             Expanded(child: Semantics(
               button: true, selected: mode == item, label: '${item.label} mode',
               child: InkWell(

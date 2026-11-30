@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../avatar/serpent_guardian_view.dart';
 import '../services/jarvis_service.dart';
-import '../widgets/aira/aira_models.dart';
-import '../widgets/aira/aira_view.dart';
 import '../widgets/jarvis_visual_mode_host.dart';
 import 'assistant_activity.dart';
 import 'chat_interface_settings.dart';
@@ -26,7 +23,7 @@ Future<void> showAssistantModeSheet(BuildContext context) async {
         shrinkWrap: true,
         children: [
           const ListTile(title: Text('ASSISTANT MODEL'), subtitle: Text('Actual renderer · theme is separate')),
-          for (final mode in JarvisVisualMode.values)
+          for (final mode in JarvisVisualMode.selectable)
             ListTile(
               key: ValueKey('v3-model-${mode.name}'),
               leading: Icon(mode.icon),
@@ -41,7 +38,7 @@ Future<void> showAssistantModeSheet(BuildContext context) async {
             key: const ValueKey('v3-model-neo'),
             leading: const Icon(Icons.auto_awesome),
             title: const Text('NEO · 42 original models'),
-            subtitle: const Text('Local model studio and saved appearance'),
+            subtitle: const Text('Factory: Intelligence Reactor 3D · model studio and saved default'),
             trailing: store.useNeo ? const Icon(Icons.check) : null,
             onTap: () async {
               await store.selectNeo();
@@ -67,15 +64,10 @@ class AppearanceSettingsScreen extends StatefulWidget {
 class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
   late final ChatInterfaceSettings s =
       widget.settings ?? ChatInterfaceSettings.instance;
-  AiraPreferences? _aira;
-
   @override
   void initState() {
     super.initState();
     if (!s.loaded) s.load();
-    AiraPreferences.load().then((p) {
-      if (mounted) setState(() => _aira = p);
-    });
   }
 
   Widget _section(String t) => Padding(
@@ -231,24 +223,6 @@ class _AppearanceSettingsScreenState extends State<AppearanceSettingsScreen> {
               ),
               onTap: () => showAssistantModeSheet(context),
             ),
-            _section('AIRA animation preset'),
-            if (_aira == null)
-              const ListTile(title: Text('Loading…'))
-            else
-              for (final m in AiraModel.values)
-                RadioListTile<AiraModel>(
-                  value: m,
-                  // ignore: deprecated_member_use
-                  groupValue: _aira!.model,
-                  title: Text(m.label),
-                  subtitle: Text(m.tagline),
-                  // ignore: deprecated_member_use
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _aira!.model = v);
-                    _aira!.save();
-                  },
-                ),
             const SizedBox(height: 24),
           ],
         ),
@@ -268,8 +242,9 @@ class AnimationPreviewScreen extends StatefulWidget {
 class _AnimationPreviewScreenState extends State<AnimationPreviewScreen> {
   final _state = ValueNotifier(AssistantActivity.idle);
   final _phase = ValueNotifier(JarvisPhase.idle);
-  int _which =
-      0; // 0 JARVIS, 1 Serpent, 2 Serpent (procedural prototype), 3 AIRA
+  // Serpent, the Serpent prototype and AIRA are excluded from diagnostics by
+  // owner decision (30 Nov 2026); only the JARVIS humanoid reference remains.
+  final int _which = 0;
   double _level = 0.5;
   int _introKey = 0;
 
@@ -282,14 +257,8 @@ class _AnimationPreviewScreenState extends State<AnimationPreviewScreen> {
     _ => JarvisPhase.idle,
   };
 
-  late final AiraPhaseBinding _aira = AiraPhaseBinding(
-    _phase,
-    () => _phase.value,
-  );
-
   @override
   void dispose() {
-    _aira.dispose();
     _state.dispose();
     _phase.dispose();
     super.dispose();
@@ -297,23 +266,13 @@ class _AnimationPreviewScreenState extends State<AnimationPreviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget view = switch (_which) {
-      0 || 1 => ReferenceAvatarStage(
+    final Widget view = ReferenceAvatarStage(
         key: ValueKey('preview-$_which-$_introKey'),
-        reference: _which == 0
-            ? AvatarReference.jarvis
-            : AvatarReference.serpent,
+        reference: AvatarReference.jarvis,
         activity: _state,
         soundLevel: () => _level,
         playIntro: _introKey > 0,
-      ),
-      2 => SerpentGuardianView(
-        phaseSource: _phase,
-        phaseReader: () => _phase.value,
-        soundReader: () => _level,
-      ),
-      _ => AiraModeView(liveState: _aira, soundLevel: () => _level),
-    };
+      );
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(title: const Text('Animation preview (diagnostics)')),
@@ -323,17 +282,7 @@ class _AnimationPreviewScreenState extends State<AnimationPreviewScreen> {
           Wrap(
             spacing: 6,
             children: [
-              for (final (i, n) in [
-                (0, 'JARVIS'),
-                (1, 'Serpent'),
-                (2, 'Serpent prototype'),
-                (3, 'AIRA'),
-              ])
-                ChoiceChip(
-                  label: Text(n),
-                  selected: _which == i,
-                  onSelected: (_) => setState(() => _which = i),
-                ),
+              const ChoiceChip(label: Text('JARVIS'), selected: true),
             ],
           ),
           Wrap(

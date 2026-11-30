@@ -4,7 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../brain/visual_bus.dart';
 import '../widgets/jarvis_visual_mode_host.dart';
 
-/// The selected assistant model (JARVIS, AIRA, Office, APEX, MIRA, Serpent).
+/// The selected assistant model (NEO original gallery, JARVIS Core HUD,
+/// Office, APEX, MIRA). AIRA and Serpent are excluded (see
+/// [JarvisVisualMode.excluded]). Factory default is the NEO renderer, whose
+/// own factory core is the Intelligence Reactor 3D.
 /// Shares the storage key of the previous host so the owner's choice carries
 /// over to V3.
 class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
@@ -49,13 +52,11 @@ class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
   void _onBus() {
     final m = visualBus.value?.mode;
     if (m == null) return;
-    for (final v in JarvisVisualMode.values) {
-      if (v.name == m) {
-        ++_revision;
-        _apply(v, false);
-        _persist(v, false, native: false).catchError((Object _) {});
-      }
-    }
+    final v = JarvisVisualMode.tryParse(m);
+    if (v == null) return;
+    ++_revision;
+    _apply(v, false);
+    _persist(v, false, native: false).catchError((Object _) {});
   }
 
   bool _loaded = false;
@@ -71,14 +72,22 @@ class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
     final revision = _revision;
     final p = await SharedPreferences.getInstance();
     if (revision != _revision) return;
-    final native = JarvisVisualMode.values.firstWhere(
-      (m) => m.name == p.getString(JarvisVisualModeHostState.storageKey),
-      orElse: () => JarvisVisualMode.core,
-    );
-    _apply(native, p.getBool(neoKey) ?? false);
+    final native = JarvisVisualMode.parseOrCore(
+        p.getString(JarvisVisualModeHostState.storageKey));
+    // No saved family yet means a fresh install: factory is the NEO Reactor.
+    _apply(native, p.getBool(neoKey) ?? true);
+  }
+
+  /// Puts the singleton into a known state for widget tests.
+  @visibleForTesting
+  void resetForTest({bool neo = false, JarvisVisualMode mode = JarvisVisualMode.core}) {
+    ++_revision;
+    _loaded = true;
+    _apply(mode, neo);
   }
 
   Future<void> select(JarvisVisualMode m) async {
+    if (!m.isSelectable) m = JarvisVisualMode.core;
     ++_revision;
     _apply(m, false);
     await _persist(m, false);

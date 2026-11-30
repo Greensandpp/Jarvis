@@ -7,6 +7,7 @@ import 'package:private_agent/jarvis_v3/chat_interface_settings.dart';
 import 'package:private_agent/jarvis_v3/jarvis_v3_home.dart';
 import 'package:private_agent/jarvis_v3/holographic_stage.dart';
 import 'package:private_agent/jarvis_v3/hologram_theme_store.dart';
+import 'package:private_agent/jarvis_v3/one_neo_renderer.dart';
 import 'package:private_agent/jarvis_v3/visual_mode_store.dart';
 import 'package:private_agent/theme/app_theme.dart';
 import 'package:private_agent/widgets/jarvis_visual_mode_host.dart';
@@ -14,10 +15,10 @@ import 'package:private_agent/widgets/jarvis_visual_mode_host.dart';
 import 'fixtures/v3_fixtures.dart';
 
 Future<FakeConversation> pumpHome(WidgetTester tester,
-    {Size size = const Size(412, 915), bool intro = false}) async {
+    {Size size = const Size(412, 915), bool intro = false, bool neo = true}) async {
   SharedPreferences.setMockInitialValues({});
   ChatInterfaceSettings.instance.resetForTest();
-  VisualModeStore.instance.value = JarvisVisualMode.core;
+  VisualModeStore.instance.resetForTest(neo: neo);
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -50,8 +51,10 @@ void main() {
     expect(find.byKey(const ValueKey('v3-menu')), findsOneWidget);
     expect(find.byKey(const ValueKey('v3-settings')), findsOneWidget);
     expect(find.byKey(const ValueKey('v3-status')), findsOneWidget);
-    expect(find.byType(HolographicStage), findsOneWidget,
-        reason: 'real WebGL stage replaces the image renderer');
+    // Factory Home is the original NEO renderer (Intelligence Reactor 3D);
+    // the excluded armoured robot / serpent stage is never mounted.
+    expect(find.byType(OneNeoRenderer), findsOneWidget);
+    expect(find.byType(HolographicStage), findsNothing);
     expect(find.byKey(const ValueKey('v3-dock')), findsOneWidget);
     // Text field, mic and send all inside the single dock.
     for (final k in ['v3-dock-input', 'v3-dock-mic', 'v3-dock-send']) {
@@ -181,31 +184,31 @@ void main() {
     expect(fake.micToggles, 1);
   });
 
-  testWidgets('six 3D themes retain the scene and do not restart the microphone', (tester) async {
+  testWidgets('legacy 3D themes never mount the excluded robot stage or restart the microphone', (tester) async {
     final fake=await pumpHome(tester);
-    final original=tester.state(find.byType(HolographicStage));
+    final original=tester.state(find.byType(OneNeoRenderer));
     for(final theme in HologramThemeStore.themes) {
       HologramThemeStore.instance.value=theme;
       await tester.pump();
-      expect(tester.widget<HolographicStage>(find.byType(HolographicStage)).theme,theme);
-      expect(tester.state(find.byType(HolographicStage)),same(original));
+      expect(find.byType(HolographicStage),findsNothing);
+      expect(tester.state(find.byType(OneNeoRenderer)),same(original));
       expect(fake.micToggles,0);
     }
   });
 
-  testWidgets('intro remains active until renderer completion and skip disables it', (tester) async {
-    await pumpHome(tester,intro:true);
-    expect(find.byKey(const ValueKey('v3-skip-intro')),findsOneWidget);
-    await tester.pump(const Duration(seconds:8));
-    expect(find.byKey(const ValueKey('v3-skip-intro')),findsOneWidget,
-      reason:'Flutter must not claim the WebGL intro completed on a timer');
-    tester.widget<HolographicStage>(find.byType(HolographicStage)).onIntroFinished();
-    await tester.pump();
-    expect(find.byKey(const ValueKey('v3-skip-intro')),findsNothing);
-    await pumpHome(tester,intro:true);
-    await tester.tap(find.byKey(const ValueKey('v3-skip-intro')));
-    await tester.pump();
-    expect(tester.widget<HolographicStage>(find.byType(HolographicStage)).playIntro,isFalse);
+  testWidgets('the excluded robot and serpent intro never plays on a normal start', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    ChatInterfaceSettings.instance.resetForTest();
+    for (final neo in [true, false]) {
+      VisualModeStore.instance.resetForTest(neo: neo);
+      final fake = FakeConversation();
+      await tester.pumpWidget(MaterialApp(home: JarvisV3Home(
+        key: UniqueKey(), bindings: fake.bindings(), onOpenMenu: () {}, onOpenSettings: () {})));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('v3-skip-intro')), findsNothing, reason: 'neo=$neo');
+      expect(find.byType(HolographicStage), findsNothing, reason: 'neo=$neo');
+    }
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('reduced motion: no intro and no running animation', (tester) async {
@@ -213,6 +216,8 @@ void main() {
     ChatInterfaceSettings.instance.resetForTest();
     ChatInterfaceSettings.instance.reduceMotion = true;
     addTearDown(ChatInterfaceSettings.instance.resetForTest);
+    // Native JARVIS Core (original HUD) must also stop animating.
+    VisualModeStore.instance.resetForTest(neo: false);
     final fake = FakeConversation();
     await tester.pumpWidget(MaterialApp(
       home: JarvisV3Home(bindings: fake.bindings(), onOpenMenu: () {}, onOpenSettings: () {}),
@@ -226,13 +231,18 @@ void main() {
     await pumpHome(tester);
     await tester.runAsync(() => requestVisual(mode: 'apex'));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('v3-real-3d')), findsOneWidget);
+    expect(find.text('APEX • REACTOR'), findsOneWidget);
+    expect(VisualModeStore.instance.useNeo, isFalse);
     final p = await SharedPreferences.getInstance();
     expect(p.getString('jarvis_visual_mode_v1'), 'apex');
-    expect(HologramThemeStore.instance.value, 'apex');
-    await tester.runAsync(() => requestVisual(mode: 'core'));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byKey(const ValueKey('v3-real-3d')), findsOneWidget);
+    // Excluded models are ignored: nothing persisted, nothing switched.
+    for (final banned in ['serpent', 'aira']) {
+      await tester.runAsync(() => requestVisual(mode: banned));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(p.getString('jarvis_visual_mode_v1'), 'apex', reason: banned);
+      expect(find.text('APEX • REACTOR'), findsOneWidget, reason: banned);
+    }
+    expect(find.byType(HolographicStage), findsNothing);
   });
 
   testWidgets('dock text field stays transparent under the real app theme (light and dark)', (tester) async {

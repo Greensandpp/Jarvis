@@ -166,10 +166,14 @@ void main() {
     test('time, visual switch (persisted), language and voice', () async {
       expect(await LocalIntents.handle('what time is it', ReplyLanguage.english), startsWith('It is'));
       expect(await LocalIntents.handle('mani enna', ReplyLanguage.tanglish), startsWith('Ippo time'));
-      expect(await LocalIntents.handle('switch to aira jellyfish', ReplyLanguage.english), contains('AIRA · jellyfish'));
+      expect(await LocalIntents.handle('switch to mira', ReplyLanguage.english), contains('MIRA'));
       final p = await SharedPreferences.getInstance();
-      expect(p.getString('jarvis_visual_mode_v1'), 'aira');
-      expect(p.getString('aira_model_v1'), 'jellyfish');
+      expect(p.getString('jarvis_visual_mode_v1'), 'mira');
+      // AIRA and Serpent are excluded: voice never switches to them.
+      expect(await LocalIntents.handle('switch to aira jellyfish', ReplyLanguage.english), isNot(contains('AIRA')));
+      expect(await LocalIntents.handle('serpent mode', ReplyLanguage.english), isNot(contains('SERPENT')));
+      expect(p.getString('jarvis_visual_mode_v1'), 'mira');
+      expect(p.getString('aira_model_v1'), isNull);
       expect(await LocalIntents.handle('apex mode', ReplyLanguage.english), contains('APEX'));
       expect(await LocalIntents.handle('tamil la pesu', ReplyLanguage.tanglish), contains('தமிழில்'));
       expect(SettingsService.instance.replyLanguage, 'tamil');

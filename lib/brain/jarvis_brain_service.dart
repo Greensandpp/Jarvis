@@ -167,24 +167,19 @@ class JarvisBrainService {
       // ── Commander ────────────────────────────────────────────────────
       ToolSpec(
         name: 'switch_visual',
-        description: 'Change the JARVIS visual mode, optionally the AIRA model.',
+        description: 'Change the JARVIS visual mode.',
         parameters: {
           'mode': _p('string', 'Visual mode', values: visualModes),
-          'aira_model': _p('string', 'AIRA model name (only for aira)', values: const [
-            'neuralReactor', 'amberHologram', 'electricWeb', 'aiHead', 'jellyfish', 'violetVortex', 'auroraRibbon',
-            'dnaHelix', 'crystalBloom', 'solarFlare',
-          ]),
         },
         required: const ['mode'],
         agent: JarvisAgent.commander,
         run: (a) async {
           final m = _s(a, 'mode');
           if (!visualModes.contains(m)) return ToolResult.fail('Unknown mode "$m".');
-          final model = _s(a, 'aira_model');
-          await requestVisual(mode: m, airaModel: model.isEmpty ? null : model);
+          await requestVisual(mode: m);
           final p = await SharedPreferences.getInstance();
           final saved = p.getString('jarvis_visual_mode_v1') == m;
-          return ToolResult(saved, saved ? 'Visual switched to $m${model.isEmpty ? '' : ' ($model)'}.' : 'Could not save mode.',
+          return ToolResult(saved, saved ? 'Visual switched to $m.' : 'Could not save mode.',
               verified: saved);
         },
       ),

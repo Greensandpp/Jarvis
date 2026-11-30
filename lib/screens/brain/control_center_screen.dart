@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../brain/brain.dart';
 import '../../brain/jarvis_brain_service.dart';
 import '../../brain/semantic_memory.dart';
-import '../../avatar/avatar_settings_screen.dart';
 import '../../brain/visual_bus.dart';
 import '../../core/build_profile.dart';
 import '../../services/conversational_memory_service.dart';
@@ -507,7 +506,7 @@ class _VisualsPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Visuals')),
         body: ListView(padding: const EdgeInsets.all(12), children: [
-          const Text('Choose the home visual. Long-press the AIRA view for per-model brightness/speed. You can also say "switch to MIRA".'),
+          const Text('Choose the home visual. The full original model gallery (42 models, factory Intelligence Reactor 3D) is under the model switcher on Home. You can also say "switch to MIRA".'),
           Wrap(spacing: 8, children: [
             for (final m in visualModes)
               FilledButton.tonal(key: ValueKey('vis-$m'), onPressed: () async {
@@ -516,21 +515,6 @@ class _VisualsPage extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Visual: ${m.toUpperCase()}')));
                 }
               }, child: Text(m.toUpperCase())),
-          ]),
-          const SizedBox(height: 12),
-          ListTile(
-            key: const ValueKey('vis-serpent-settings'),
-            leading: const Icon(Icons.all_inclusive, color: Color(0xFF00E8A2)),
-            title: const Text('Serpent Guardian avatar settings'),
-            subtitle: const Text('Colours (RGB/HEX), particles, size, position, speed, glow, lightning, sounds, performance'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AvatarSettingsScreen())),
-          ),
-          const SizedBox(height: 12),
-          const Text('AIRA models'),
-          Wrap(spacing: 6, children: [
-            for (final m in const ['neuralReactor', 'amberHologram', 'electricWeb', 'aiHead', 'jellyfish', 'violetVortex',
-              'auroraRibbon', 'dnaHelix', 'crystalBloom', 'solarFlare'])
-              ActionChip(key: ValueKey('aira-$m'), label: Text(m), onPressed: () => requestVisual(mode: 'aira', airaModel: m)),
           ]),
         ]),
       );

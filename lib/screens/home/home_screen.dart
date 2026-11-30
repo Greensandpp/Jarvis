@@ -28,6 +28,8 @@ import '../sessions/session_detail_screen.dart';
 import '../settings/settings_screen.dart';
 import '../command_menu.dart';
 import '../brain/one_read_only_workspace.dart';
+import '../local_intel/local_intel_screen.dart';
+import '../../services/local_intel/brief_schedule.dart';
 
 /// Main screen: live task transcript, task input with voice, overlay toggle.
 class HomeScreen extends StatefulWidget {
@@ -56,6 +58,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    // Reminders have no boot receiver in Standard; re-set them on every open
+    // (never prompts; only an explicit Save may ask for permission).
+    BriefSchedule.instance.apply().ignore();
     WidgetsBinding.instance.addObserver(this);
     _executor.addListener(_onExecutorUpdate);
     // Owner-selected startup: always show the JARVIS ARC, never Phone Agent.
@@ -405,6 +410,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Navigator.of(context).pop();
                 Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const OneReadOnlyWorkspace()));
+              },
+            ),
+            ListTile(
+              key: const ValueKey('drawer-local-intel'),
+              leading: const Icon(Icons.diamond_outlined),
+              title: const Text('Gold, Silver & Local'),
+              subtitle: const Text('Prices, signal with evidence, weather, Tamil news'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const LocalIntelScreen()));
               },
             ),
             ListTile(

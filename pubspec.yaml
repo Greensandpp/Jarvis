@@ -80,6 +80,11 @@ dependencies:
   # Formatting
   intl: ^0.20.3
 
+  # Already resolved via flutter_local_notifications; declared because
+  # Local Intelligence uses them directly (brief reminders, Tamil news RSS).
+  timezone: ^0.11.1
+  xml: ^7.0.1
+
   # Overlay window
   flutter_overlay_window: ^0.5.0
 

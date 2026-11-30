@@ -772,6 +772,7 @@ class MainActivity : FlutterActivity() {
         VoiceCredentialStore(this, flutterEngine.dartExecutor.binaryMessenger)
         PaperCredentialStore(this, flutterEngine.dartExecutor.binaryMessenger)
         localBrain = LocalBrainBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        LocationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
         // Native Continuous Speech Channel
         val sChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, speechChannelName)

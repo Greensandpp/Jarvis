@@ -30,6 +30,9 @@ const auditedPermissions = {
   'android.permission.READ_EXTERNAL_STORAGE',
   'android.permission.WRITE_EXTERNAL_STORAGE',
   'android.permission.PACKAGE_USAGE_STATS',
+  // Local Intelligence (30 Nov 2026): approximate city for weather, news and
+  // local rates; asked on an explicit tap, manual city works without it.
+  'android.permission.ACCESS_COARSE_LOCATION',
 };
 
 const forbidden = {
@@ -70,6 +73,22 @@ void main() {
     expect(RegExp(r'InboxNotificationListenerService"\s*android:enabled="false"').hasMatch(manifest), isTrue);
     expect(RegExp(r'ShizukuProvider"[\s\S]*?android:enabled="false"').hasMatch(manifest), isTrue);
     expect(RegExp(r'FileProvider"[\s\S]*?android:exported="false"').hasMatch(manifest), isTrue);
+  });
+
+  test('location bridge is approximate, foreground, never asks, stores nothing, no network', () {
+    final k = File('android/app/src/main/kotlin/com/privateagent/private_agent/LocationBridge.kt')
+        .readAsStringSync();
+    expect(k, contains('ACCESS_COARSE_LOCATION'));
+    expect(k, isNot(contains('ACCESS_FINE_LOCATION')));
+    expect(k, isNot(contains('requestPermissions')));
+    expect(k, isNot(contains('requestLocationUpdates')), reason: 'one fix on request, no tracking');
+    expect(k, isNot(contains('SharedPreferences')));
+    expect(k, isNot(contains('HttpURLConnection')));
+    expect(k, isNot(contains('java.net.URL')));
+    final d = File('lib/services/local_intel/local_place.dart').readAsStringSync();
+    expect(d, contains('Permission.locationWhenInUse'));
+    expect(d, isNot(contains('locationAlways')));
+    expect(RegExp(r'Madurai', caseSensitive: false).hasMatch(d), isFalse);
   });
 
   test('Live audio bridge records only on explicit start and never to disk', () {

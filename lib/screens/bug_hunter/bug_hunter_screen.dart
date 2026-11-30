@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -11,6 +14,7 @@ import '../../jarvis_v3/chat_interface_settings.dart';
 import '../../jarvis_v3/intro_narrator.dart';
 import '../../jarvis_v3/one_neo_renderer.dart';
 import '../../jarvis_v3/visual_mode_store.dart';
+import '../../services/bug_hunter/audit_export.dart';
 import '../../services/bug_hunter/system_audit.dart';
 import '../../widgets/jarvis_visual_mode_host.dart';
 import '../command_menu.dart';
@@ -110,6 +114,26 @@ class _BugHunterScreenState extends State<BugHunterScreen> {
   String get _report => auditReport(_findings ?? const [], at: _at ?? DateTime.now(),
       appVersion: _version, buildLabel: _build);
 
+  /// QA-Summary.txt, Bug-Report.json, Missing-Features.txt, Duplicate-Options.txt,
+  /// Error-Logs.txt and Recommended-Fixes.txt in one ZIP, shared only on tap.
+  Future<void> _exportBundle() async {
+    final at = _at ?? DateTime.now();
+    final files = auditBundleFiles(_findings ?? const [], at: at, appVersion: _version, buildLabel: _build);
+    try {
+      final dir = await getTemporaryDirectory();
+      final stamp = at.toIso8601String().replaceAll(RegExp(r'[^0-9T]'), '').substring(0, 15);
+      final file = File('${dir.path}/JARVIS-QA-$stamp.zip');
+      await file.writeAsBytes(auditBundleZip(files), flush: true);
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/zip')],
+          subject: 'JARVIS Full System Audit'));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(content: Text('The QA bundle could not be saved. Use Copy report instead.')));
+      }
+    }
+  }
+
   Color _color(AuditStatus s) => switch (s) {
         AuditStatus.pass => const Color(0xFF34D399),
         AuditStatus.fail => const Color(0xFFF87171),
@@ -146,6 +170,12 @@ class _BugHunterScreenState extends State<BugHunterScreen> {
               tooltip: 'Share report',
               icon: const Icon(Icons.share_outlined),
               onPressed: () => SharePlus.instance.share(ShareParams(text: _report)),
+            ),
+            IconButton(
+              key: const ValueKey('bug-hunter-export'),
+              tooltip: 'Export QA bundle (ZIP)',
+              icon: const Icon(Icons.folder_zip_outlined),
+              onPressed: _exportBundle,
             ),
           ],
         ],

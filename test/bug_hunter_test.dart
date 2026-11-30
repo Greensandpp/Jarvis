@@ -10,6 +10,10 @@ import 'package:private_agent/jarvis_v3/intro_narrator.dart';
 import 'package:private_agent/jarvis_v3/one_neo_renderer.dart';
 import 'package:private_agent/screens/bug_hunter/bug_hunter_screen.dart';
 import 'package:private_agent/screens/command_menu.dart';
+import 'dart:convert';
+
+import 'package:archive/archive.dart';
+import 'package:private_agent/services/bug_hunter/audit_export.dart';
 import 'package:private_agent/services/bug_hunter/system_audit.dart';
 
 Future<ByteData> _fileAsset(String key) async {
@@ -168,5 +172,30 @@ void main() {
     expect(find.byKey(const ValueKey('bug-hunter-summary')), findsOneWidget);
     expect(find.textContaining('FAIL 0'), findsOneWidget);
     expect(find.byKey(const ValueKey('bug-hunter-share')), findsOneWidget);
+  });
+
+  test('QA bundle: six files from real results, redacted, NOT TESTED never becomes PASS', () {
+    final findings = [
+      const AuditFinding(id: 'models.excluded', area: 'Models', title: 'Excluded models', status: AuditStatus.pass, evidence: 'ok'),
+      const AuditFinding(id: 'renderer.integrity', area: 'Renderer', title: 'Renderer hashes', status: AuditStatus.fail,
+          evidence: 'native.html mismatch; owner a.b@example.com key AIzaSyA1234567890123456789012345'),
+      const AuditFinding(id: 'menu.duplicates', area: 'Navigation', title: 'Menu duplicates', status: AuditStatus.pass, evidence: 'none'),
+      const AuditFinding(id: 'ui.walk', area: 'Screens', title: 'Every screen', status: AuditStatus.notTested, evidence: 'needs a person'),
+    ];
+    final files = auditBundleFiles(findings, at: DateTime.utc(2026, 11, 30, 12), appVersion: '1.1.0', buildLabel: 'qa');
+    expect(files.keys.toSet(), {'QA-Summary.txt', 'Bug-Report.json', 'Missing-Features.txt',
+        'Duplicate-Options.txt', 'Error-Logs.txt', 'Recommended-Fixes.txt'});
+    final all = files.values.join('\n');
+    expect(all, isNot(contains('example.com')));
+    expect(all, isNot(contains('AIzaSy')));
+    final json = jsonDecode(files['Bug-Report.json']!) as Map;
+    final byId = {for (final f in json['findings'] as List) f['test_id']: f};
+    expect(byId['ui.walk']['result'], 'NOT TESTED');
+    expect(byId['renderer.integrity']['severity'], 'high');
+    expect(files['Missing-Features.txt'], contains('renderer.integrity'));
+    expect(files['Missing-Features.txt'], contains('ui.walk'));
+    expect(files['Duplicate-Options.txt'], contains('PASS [menu.duplicates]'));
+    final zip = ZipDecoder().decodeBytes(auditBundleZip(files));
+    expect(zip.files.map((f) => f.name).toSet(), files.keys.toSet());
   });
 }

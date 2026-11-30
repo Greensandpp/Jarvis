@@ -1,0 +1,1 @@
+Generated Vite assets will be staged here by the integration build.

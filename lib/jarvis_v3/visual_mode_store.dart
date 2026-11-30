@@ -15,11 +15,46 @@ class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
   }
   static final VisualModeStore instance = VisualModeStore._();
 
+  // Separate renderer-family preference; native mode storage stays intact.
+  static const neoKey = 'gs_one_neo_selected_v1';
+  bool _neo = false;
+  bool get useNeo => _neo;
+  int _revision = 0;
+  Future<void> _writes = Future<void>.value();
+
+  void _apply(JarvisVisualMode m, bool neo) {
+    final changedFamily = _neo != neo;
+    final changedMode = value != m;
+    _neo = neo;
+    value = m;
+    if (changedFamily && !changedMode) notifyListeners();
+  }
+
+  Future<void> _persist(JarvisVisualMode m, bool neo, {bool native = true}) {
+    final next = _writes.then((_) async {
+      final p = await SharedPreferences.getInstance();
+      if (native) await p.setString(JarvisVisualModeHostState.storageKey, m.name);
+      await p.setBool(neoKey, neo);
+    });
+    _writes = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> selectNeo() async {
+    ++_revision;
+    _apply(value, true);
+    await _persist(value, true, native: false);
+  }
+
   void _onBus() {
     final m = visualBus.value?.mode;
     if (m == null) return;
     for (final v in JarvisVisualMode.values) {
-      if (v.name == m) value = v;
+      if (v.name == m) {
+        ++_revision;
+        _apply(v, false);
+        _persist(v, false, native: false).catchError((Object _) {});
+      }
     }
   }
 
@@ -33,16 +68,19 @@ class VisualModeStore extends ValueNotifier<JarvisVisualMode> {
   }
 
   Future<void> load() async {
+    final revision = _revision;
     final p = await SharedPreferences.getInstance();
-    value = JarvisVisualMode.values.firstWhere(
+    if (revision != _revision) return;
+    final native = JarvisVisualMode.values.firstWhere(
       (m) => m.name == p.getString(JarvisVisualModeHostState.storageKey),
       orElse: () => JarvisVisualMode.core,
     );
+    _apply(native, p.getBool(neoKey) ?? false);
   }
 
   Future<void> select(JarvisVisualMode m) async {
-    value = m;
-    final p = await SharedPreferences.getInstance();
-    await p.setString(JarvisVisualModeHostState.storageKey, m.name);
+    ++_revision;
+    _apply(m, false);
+    await _persist(m, false);
   }
 }

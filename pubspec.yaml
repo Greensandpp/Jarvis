@@ -40,7 +40,10 @@ dependencies:
 
   # APEX/MIRA visual-only WebView; native commands remain in JARVIS.
   webview_flutter: ^4.13.0
-  flutter_inappwebview: ^6.1.5
+  # Recovery deviation: the owner APK used the 6.1.x line, but 6.1.5
+  # (android 1.1.3) requests proguard-android.txt, which AGP 9.1.1 refuses at
+  # configuration time even for debug builds. 6.2.0-beta.3 uses the optimize file.
+  flutter_inappwebview: 6.2.0-beta.3
 
   # Voice
   speech_to_text: ^7.4.0

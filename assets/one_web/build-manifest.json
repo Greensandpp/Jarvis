@@ -2,19 +2,21 @@
  "schema": "gs.one.native.assets.v1",
  "ready": true,
  "source": "Greensandpp/GreenSoil-Command-Center",
- "sourceCommit": "6d441517b51b949f50e3db702981ce0a25cb007a",
+ "sourceCommit": "aadcf3a9977151f85e221813892cd4fadaf2d349",
  "buildCommand": "npx vite build -c vite.native.config.ts",
  "factoryCore": "hero-reactor",
  "models": 42,
  "views": [
   "visual",
   "command",
+  "studio",
   "intro"
  ],
  "studios": [
   "CoreStudio",
   "AnimationLab"
  ],
+ "recovered": "ONE Complete QA 1.5.1 studio (view=studio, activity moods, vertical position, undo/reset)",
  "introScript": "GreenSoil Command Center 1.0.41 (versionCode 141)",
  "files": {
   "assets/audiowide-latin-400-normal-6GFCX7ni.woff2": "e21fd195dd9dcdafc5a0f162a8fc252703f3683179861afb057cd58f9d27dbe5",
@@ -25,8 +27,8 @@
   "assets/exo-2-latin-700-normal-OoACPC18.woff2": "96c87b1597aed754e0ad45970883774e851a390788e7fba7b3f49f8d1f6e5a6b",
   "assets/exo-2-latin-900-normal-BALHZQlO.woff": "a80a3b85ee511fdb31a3e38fca785f08e0d2f2506ab4b20ad199021cf69b5b58",
   "assets/exo-2-latin-900-normal-Bxo6NnJ-.woff2": "5fc50d53efbd7434ee4b94f93314bb36722afc51912c38ad1d4e6b04a5696cae",
-  "assets/native-BGl6iJ7x.css": "b1a330050d9bc096c6397ba0e5efce458afdc01837d7d7a3f7705a4395f86204",
-  "assets/native-oSz4WQ_y.js": "5fe2f8bc07330e722461263ae192eea5cb4bf5b15454701e1feaeb2756d99f0e",
+  "assets/native-BWk-bsdC.css": "4652745cafcafb6a82f2d8daa9bd879ef5ee2b6acfffe7c6c10ffcb977cefc5e",
+  "assets/native-CApYS2Mc.js": "bc1af542d4a96797773a5e06a59bd65d074ce3bc7385ca3dd4683ee697fc9fef",
   "assets/orbitron-latin-500-normal-BCCupJ8c.woff": "4f1f90caf378bef2463fe2eb62dba99dd91b10f21b214da1b24e5088e0d07120",
   "assets/orbitron-latin-500-normal-DQ2gt4P1.woff2": "c13360768270c65d6c97701b100a88993885671dfdfd2a400aa58ea0195381ea",
   "assets/orbitron-latin-700-normal-4jsRXGGJ.woff2": "ee6acc5ad5349018f9ca71fab8118144160e110838931874150a1ac3f97db38d",
@@ -41,7 +43,7 @@
   "assets/rajdhani-latin-600-normal-Dx02qI2_.woff": "9d9d900358819a2a710085a5630d9024a139ea57e9316499d6d9eb3281674f3a",
   "assets/rajdhani-latin-700-normal-BPDUZo87.woff2": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
   "assets/rajdhani-latin-700-normal-e0Uj8ZlN.woff": "e4e5272051a3882943fa3bdf5cda8eca8c1853ac66c1572eb90fda8608d9bd31",
-  "assets/web-UTvN689g.js": "be8e99f73d24a2b370ee3e86113832b17dce392d5431da040d00c34f734eea7c",
-  "native.html": "acf68d4170c61313b31a76dbe08bba843cde02e8c440a049b761feb9d28ea906"
+  "assets/web-Be64SEOp.js": "764290e37cb77e10f43610a197cf39789544f4eacc4ab4aae51644ea2552d622",
+  "native.html": "ccc5dbdfbfb2f46fd796a8dd213d9f806a1e4db318236e4be1611dab4d49b5bb"
  }
 }

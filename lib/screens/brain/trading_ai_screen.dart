@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/ai_service.dart';
+import '../../services/council/agent_council.dart';
 import '../../trading/indicators.dart';
 import '../../trading/journal_analyzer.dart';
 import '../../trading/risk_engine.dart';
@@ -25,7 +26,7 @@ class _TradingAiScreenState extends State<TradingAiScreen> {
       _loss = TextEditingController(text: '0'), _open = TextEditingController(text: '0'),
       _candles = TextEditingController(), _oi = TextEditingController();
   String _instrument = 'NIFTY';
-  String _gate = '', _audit = '', _ind = '', _oiOut = '', _chart = '';
+  String _gate = '', _audit = '', _ind = '', _oiOut = '', _chart = '', _council = '';
   bool _reading = false;
 
   @override
@@ -44,9 +45,9 @@ class _TradingAiScreenState extends State<TradingAiScreen> {
     super.dispose();
   }
 
-  void _check() {
+  TradeSetup _setup() {
     final m = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(_time.text);
-    final s = TradeSetup(
+    return TradeSetup(
       instrument: _instrument,
       entry: double.tryParse(_entry.text) ?? 0,
       stopLoss: double.tryParse(_sl.text) ?? 0,
@@ -56,8 +57,14 @@ class _TradingAiScreenState extends State<TradingAiScreen> {
       realizedLossToday: double.tryParse(_loss.text) ?? 0,
       openPositions: int.tryParse(_open.text) ?? 0,
     );
-    setState(() => _gate = evaluateTrade(s, TradingRules()).describe());
   }
+
+  void _check() => setState(() => _gate = evaluateTrade(_setup(), TradingRules()).describe());
+
+  /// Nine specialists, one rebuttal round, neutral arbiter. PAPER review only:
+  /// hand-entered prices are reported as unverified (no live quote age).
+  void _debate() => setState(() => _council =
+      runCouncil(CouncilCase(setup: _setup(), candles: parseCandles(_candles.text))).describe());
 
   Future<void> _analyze() async {
     final p = await SharedPreferences.getInstance();
@@ -153,6 +160,14 @@ class _TradingAiScreenState extends State<TradingAiScreen> {
             decoration: const InputDecoration(hintText: 'time,open,high,low,close,volume — oldest first (e.g. TradingView export)')),
         FilledButton(key: const ValueKey('t-ind'), onPressed: _indicators, child: const Text('Analyse candles')),
         if (_ind.isNotEmpty) SelectableText(_ind, key: const ValueKey('t-ind-report')),
+        const Divider(height: 32),
+        const Text('Specialist debate (nine agents, neutral arbiter)', style: TextStyle(fontWeight: FontWeight.w700)),
+        const Text('Uses the risk-gate fields and candles above. Risk, Data and Security can veto; dissent is kept. '
+            'PAPER review only: no agent can place an order.', style: TextStyle(fontSize: 12)),
+        const SizedBox(height: 6),
+        FilledButton(key: const ValueKey('t-council'), onPressed: _debate, child: const Text('Run specialist debate')),
+        if (_council.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
+            child: SelectableText(_council, key: const ValueKey('t-council-report'))),
         const Divider(height: 32),
         const Text('Option chain OI', style: TextStyle(fontWeight: FontWeight.w700)),
         TextField(key: const ValueKey('t-oi'), controller: _oi, maxLines: 4, minLines: 2,

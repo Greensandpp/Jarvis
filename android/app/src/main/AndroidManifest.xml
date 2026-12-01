@@ -19,11 +19,6 @@
     <!-- App listing / launching -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
-    <!-- Local Intelligence: approximate location only (city/district for
-         weather, news and local rates). Requested at runtime on an explicit
-         owner action; manual city entry works without it. No fine or
-         background location. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Voice input -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

@@ -29,7 +29,7 @@
 - Durable signing key from the owner.
 
 ## Known bugs / blockers
-- Drive connector limit ~3.1 MB per upload: APKs and source ZIPs are NOT yet in Drive (BACKUP PENDING).
+- Drive connector limit ~3.1 MB per upload: M5 binaries uploaded as 3 MB parts (owner-approved). M1–M4 binaries not uploaded (BACKUP PENDING).
 - flutter_inappwebview beta pin (AGP 9).
 - One renderer test failed once under CPU load and passed 11 reruns; name not captured.
 
@@ -42,10 +42,14 @@
 Jarvis `2eb7421` + donor `aadcf3a`; M5 APK SHA-256 `a16e232bea2979af2ef8bf8aa93212406404f76a4cb0810630aeb42304d88249`.
 
 ## Next steps
-1. Owner: choose how large binaries reach Drive (see backup status).
+1. Owner: set the 7 files shared earlier (Claude-JARVIS-Under30MB.zip, ONE-QA-APK-Part-01..06) back to Restricted.
 2. Owner: install M5 on iQOO 13 and run the 9-step checklist in the release report.
 3. Fix device findings; add background Always Listen only with consent and a foreground service.
 
 ## Backup status
 - Text records (this report, release report, recovery instructions, checksums, test logs, index, policy): uploaded to Drive (IDs in the Master Recovery Index).
-- M5 APK (87 MB) and source ZIP (118 MB): BACKUP PENDING (connector size limit). Copies exist in the build container and were delivered in chat.
+- M5 APK (87 MB): UPLOADED as 30 parts (folder 1fKvv1TXdWqFfT_K57FeiRSi775B8N6cU); Drive lists 30/30 with sizes summing to 87,205,500 B; joined parts hash to a16e232b…8249.
+- M5 source ZIP (118 MB): UPLOADED as 40 parts (folder 18ogOMJ1Gb5pm3Qzana5MksxddqWCML8J); Drive lists 40/40 with sizes summing to 117,986,648 B; joined parts hash to 75cd8f06…b1e3.
+- Per-part checksums: CLAUDE_JARVIS-ONE_20261201_M5_PARTS-SHA256-3MB.txt. The older PARTS-SHA256.txt lists 9.5 MB parts that were never uploaded; it is kept, not deleted.
+- M1–M4 APKs and the 30 Nov source ZIP: BACKUP PENDING; rebuildable from pushed commits.
+- Updated 07:45 IST.

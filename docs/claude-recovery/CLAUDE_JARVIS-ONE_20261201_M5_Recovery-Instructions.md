@@ -5,7 +5,7 @@ How any authorised assistant (Claude, ChatGPT) resumes GreenSoil ONE / JARVIS fr
 ## 1. Get the source
 - Repo `Greensandpp/Jarvis`, branch `claude/greensoil-jarvis-android-qa-0prbo2`, commit `2eb7421` (M5 built from `4a6afd9`).
 - Renderer donor `Greensandpp/GreenSoil-Command-Center`, same branch, commit `aadcf3a`.
-- Or the source ZIP `CLAUDE_JARVIS-ONE_20261201_M5_Source-ZIP.zip` (SHA-256 `75cd8f06…1b3`). If split into parts: concatenate `.part01`, `.part02`, … in order (`cat *.part* > file` or `copy /b part01+part02+… file` on Windows) and check the SHA-256.
+- Or the source ZIP `CLAUDE_JARVIS-ONE_20261201_M5_Source-ZIP.zip` (SHA-256 `75cd8f06…1b3`). In Drive it is split into 40 parts (folder `20261201_M5/Source-ZIP-parts`); with the APK in 30 parts (`APK-parts`). Checksums per part: `CLAUDE_JARVIS-ONE_20261201_M5_PARTS-SHA256-3MB.txt`. Concatenate `.part01`, `.part02`, … in order (`cat *.part* > file` or `copy /b part01+part02+… file` on Windows) and check the SHA-256.
 - Read first: `docs/ONE_QA_RELEASE_20261201_M5.md` (gates, canonical map, limitations), then this folder's progress report.
 
 ## 2. Build (Linux)
